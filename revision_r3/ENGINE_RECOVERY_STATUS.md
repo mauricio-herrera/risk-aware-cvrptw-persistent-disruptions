@@ -1,0 +1,7 @@
+# R3 engine recovery audit — staging only
+
+The recovered R5-H protocol, seed schedule, static engine and DDDAS engine match the four SHA-256 values stored in the v1.0.0 execution-complete record. The seed schedule contains 180 distinct runs, 60 unique day/path environments with common random numbers across the three routes, and 180 distinct recourse seeds. The source-day R3 replicate wrapper explicitly fixes the four scenario banks across repetitions while varying algorithmic seeds.
+
+The private recovery bundle contains the original source files and development variants. A selective set of 42 Python sources plus the two protocol/schedule files has passed Python parsing. Two synthetic checks ran successfully on the recovered modules: (1) equality of every shared output of static replay and DDDAS with replanning disabled; (2) a triggered recourse on a four-customer fixture with 250 evaluated alternatives, 255 operator decisions, 5 null proposals and 25,100 scenario evaluations, with unchanged executed prefix and realized-environment hash. These tests are not an Athens replay.
+
+Pending: recover and validate the original 11-entry protocol freeze manifest and 16-entry execution-code freeze manifest, earlier R3/R4 runtime inputs, and compare a bounded real Athens replay to a v1.0.0 checkpoint. Do not publish the private recovery report or claim full regeneration. Preserve all historical frozen outputs. No new release or DOI has been created.
