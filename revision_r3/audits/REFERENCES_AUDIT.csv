@@ -1,0 +1,26 @@
+citation_key,identifier_in_manuscript,external_record_consulted,check,note
+Adamo2024,https://doi.org/10.1016/j.ejor.2024.06.016,https://www.sciencedirect.com/science/article/pii/S0377221724004648,DOI/title matched,
+AlaimoDiLoroEtAl2025,https://doi.org/10.1007/s13253-024-00615-z,https://link.springer.com/article/10.1007/s13253-024-00615-z,DOI/title matched,
+bacry2015hawkes,https://doi.org/10.1142/S2382626615500057,https://colab.ws/articles/10.1142/S2382626615500057,DOI/title matched,"Secondary record where publisher unavailable; identifier check, not a guarantee of every field"
+Bogyrbayeva2024MLVRP,https://doi.org/10.1109/TITS.2023.3334976,https://ieeexplore.ieee.org/abstract/document/10379532/authors,DOI/title matched,
+BraysyGendreau2005,https://doi.org/10.1287/trsc.1030.0056,https://pubsonline.informs.org/doi/abs/10.1287/trsc.1030.0056,DOI/title matched,
+Christiaens2020SurveyVRPTW,https://doi.org/10.1287/trsc.2019.0914,https://pubsonline.informs.org/doi/10.1287/trsc.2019.0914,DOI/title matched,
+Darema2004DDDAS,https://doi.org/10.1007/978-3-540-24688-6_86,https://link.springer.com/chapter/10.1007/978-3-540-24688-6_86,DOI/title matched,
+ortools2023,https://developers.google.com/optimization/routing,https://developers.google.com/optimization/routing,Official resource identified,
+hawkes1971,https://doi.org/10.1093/biomet/58.1.83,https://academic.oup.com/biomet/article-abstract/58/1/83/224809,DOI/title matched,
+Kool2019Attention,https://openreview.net/forum?id=ByxBFsRqYm,https://dare.uva.nl/id/dbd5bafb-277e-40e0-887d-338d4898a090,Official resource identified,"Secondary record where publisher unavailable; identifier check, not a guarantee of every field"
+Laporte2009,https://doi.org/10.1287/trsc.1090.0301,https://pubsonline.informs.org/doi/abs/10.1287/trsc.1090.0301,DOI/title matched,
+Mardesic2024,https://doi.org/10.3390/math12010028,https://www.mdpi.com/2227-7390/12/1/28,DOI/title matched,
+Nazari2018RL,https://proceedings.neurips.cc/paper/2018/hash/9fb4651c05b2ed70fba5afe0b039a550-Abstract.html,https://dblp.org/rec/conf/nips/NazariOST18.html,Official resource identified,Nazari pages corrected to 9861–9871
+Ritzinger2016,https://doi.org/10.1080/00207543.2015.1043403,https://publications.ait.ac.at/en/publications/a-survey-on-dynamic-and-stochastic-vehicle-routing-problems/,DOI/title matched,
+RockafellarUryasev2000,https://doi.org/10.21314/JOR.2000.038,https://www.risk.net/journal-risk/2161159/optimization-conditional-value-risk,DOI/title matched,
+Ropke2006ALNS,https://doi.org/10.1287/trsc.1050.0135,https://orbit.dtu.dk/en/publications/an-adaptive-large-neighborhood-search-heuristic-for-the-pickup-and/,DOI/title matched,
+Solomon1987,https://doi.org/10.1287/opre.35.2.254,https://pubsonline.informs.org/doi/abs/10.1287/opre.35.2.254,DOI/title matched,
+TothVigo2002,https://doi.org/10.1137/1.9780898718515,https://dblp.org/rec/books/siam/02/TV2002.html,DOI/title matched,"Secondary record where publisher unavailable; identifier check, not a guarantee of every field"
+Voigt2025ALNS,https://doi.org/10.1016/j.ejor.2024.05.033,https://ideas.repec.org/a/eee/ejores/v322y2025i2p357-375.html,DOI/title matched,
+Vrani2025DataInBrief,https://doi.org/10.1016/j.dib.2025.111762,https://pmc.ncbi.nlm.nih.gov/articles/PMC12206052/,DOI/title matched,
+WangSunHuang2024,https://doi.org/10.1016/j.cie.2024.110122,https://www.sciencedirect.com/science/article/pii/S0360835224002432,DOI/title matched,
+WangEtAl2025RLALNS,https://doi.org/10.1007/s10878-025-01364-6,https://link.springer.com/article/10.1007/s10878-025-01364-6,DOI/title matched,
+ZhangEtAl2021DRODeadlines,https://doi.org/10.1016/j.ejor.2020.10.026,https://research.lancaster-university.uk/en/publications/a-vehicle-routing-problem-with-distribution-uncertainty-in-deadli/,DOI/title matched,
+ZhangVanWoensel2023,https://doi.org/10.1016/j.ijpe.2022.108751,https://research.tue.nl/en/publications/dynamic-vehicle-routing-with-random-requests-a-literature-review/,DOI/title matched,
+ZhouEtAl2025LearningRouting,https://doi.org/10.1016/j.tre.2025.104278,https://researchportal.bath.ac.uk/en/publications/learning-for-routing-a-guided-review-of-recent-developments-and-f/,DOI/title matched,

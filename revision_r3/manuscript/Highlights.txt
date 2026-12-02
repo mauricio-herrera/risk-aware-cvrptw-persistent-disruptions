@@ -1,0 +1,5 @@
+• Persistent disruptions raise tail tardiness at matched mean impact.
+• CVaR planning improves the tail objective on all nine operational days.
+• Learned operator selection shows no robust incremental advantage.
+• Causal recourse modifies 87 of 523 reconsidered residual routes.
+• Conditional search gains do not guarantee lower realized costs.

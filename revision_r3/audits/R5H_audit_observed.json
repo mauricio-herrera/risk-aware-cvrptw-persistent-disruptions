@@ -1,0 +1,34 @@
+{
+  "source": "frozen_outputs/R5H_CONFIRMATORY_ANALYSIS/R5H_EXANTE_EXPOST_ATTEMPTS.csv",
+  "repository": "https://github.com/mauricio-herrera/risk-aware-cvrptw-persistent-disruptions",
+  "git_blob_sha1": "e8b16e6d8f754d8123e4b757e335c9d7dc2ba203",
+  "threshold_screen": [
+    [
+      0.55,
+      523,
+      87,
+      194
+    ],
+    [
+      0.575,
+      499,
+      83,
+      184
+    ],
+    [
+      0.6,
+      484,
+      80,
+      179
+    ]
+  ],
+  "capped": 194,
+  "zero": 182,
+  "at_most_one": 186,
+  "decisions": 4850000,
+  "nulls": 4848840,
+  "scenario_evaluations": 135400,
+  "two_remaining": 43,
+  "two_remaining_zero": 43,
+  "two_remaining_capped": 43
+}

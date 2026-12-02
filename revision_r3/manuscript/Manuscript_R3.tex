@@ -1,0 +1,2376 @@
+\documentclass[preprint,authoryear,12pt]{elsarticle}
+\biboptions{authoryear,round,semicolon}
+\usepackage{amssymb}
+\usepackage{amsmath}
+\usepackage{algorithm}
+\usepackage{algpseudocode} % from algorithmicx
+\usepackage{booktabs}
+\usepackage{graphicx} % para \resizebox
+\usepackage{threeparttable} % para notas bajo la tabla (opcional pero recomendado)
+
+\usepackage{xurl}
+\usepackage{placeins}
+\usepackage[hidelinks]{hyperref}
+
+\usepackage{comment}
+\setlength{\emergencystretch}{2em}
+\newtheorem{definition}{Definition}
+\newtheorem{assumption}{Assumption}
+\newtheorem{proposition}{Proposition}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Prob}{\mathbb{P}}
+\newcommand{\CVaR}{\mathrm{CVaR}}
+\newcommand{\VaR}{\mathrm{VaR}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\1}{\mathbf{1}}
+
+\journal{Transportation Research Interdisciplinary Perspectives}
+
+\begin{document}
+
+\begin{frontmatter}
+
+\title{Risk-Aware Last-Mile Routing under Persistent Disruptions:
+	Tail-Risk Planning and Selective Dynamic Recourse}
+\author[1]{Mauricio Herrera-Mar\'in\corref{cor1}}
+\ead{mherrera@udd.cl}
+
+\cortext[cor1]{Corresponding author.}
+
+\affiliation[1]{%
+	organization={Faculty of Engineering, Universidad del Desarrollo},
+	addressline={Avd. Plaza 680},
+	city={Santiago},
+	postcode={7550000},
+	country={Chile}
+}
+
+\begin{abstract}
+Persistent disruptions can undermine delivery reliability even when average travel conditions are unchanged. We study a stochastic capacitated vehicle routing problem with time windows (CVRPTW) using an exogenous Hawkes process as a controlled stress model, not a model calibrated to Athens incident data. Experiments use nine Athens-derived instances (six vehicles and 63--84 customers), with common random numbers and matched stochastic search budgets. We examine the effect of persistence at matched mean environmental impact. We then test conditional value-at-risk (CVaR) planning and the incremental value of causal online recourse. For an unchanged benchmark route, $\CVaR_{0.95}$ tardiness rises from $60.74$ to $113.24$ between the low- and high-persistence regimes. Across all nine days, CVaR-oriented adaptive large neighborhood search improves the aligned tail-risk objective by $8.61$ and reduces $\CVaR_{0.95}$ tardiness by $7.28$ on average relative to mean-oriented search. Feed-forward and recurrent operator-selection policies show no robust incremental advantage under matched online budgets and zero-shot transfer. Of 523 online recourse attempts, 87 modify the remaining route. All changes improve the local conditional search objective, but realized composite cost improves in only 18 of the 65 runs with a route change. The evidence supports explicit tail-aware planning and selective, rather than automatic, online reconsideration. Generalization to larger fleets and empirically calibrated disruptions remains open.
+
+\end{abstract}
+
+\begin{keyword}
+\def\sep{\unskip; }
+Last-mile logistics \sep CVRPTW \sep Persistence \sep CVaR \sep Hawkes processes \sep ALNS \sep Dynamic routing
+
+\end{keyword}
+
+\end{frontmatter}
+
+\section{Introduction}
+A disruption that lasts through several deliveries can be more damaging than isolated delays with the same average travel-time impact. An early delay consumes schedule slack and shifts later departure times, potentially exposing subsequent deliveries to the same disruption episode. This matters in last-mile logistics, where reliability depends on meeting time windows as well as keeping routes short. Stochastic and dynamic routing address uncertainty and information arrival \citep{Adamo2024,Mardesic2024,Ritzinger2016,ZhangVanWoensel2023}, but the operational consequences of persistent disruptions are difficult to separate from changes in their average severity.
+
+This study asks three related questions. Does temporal persistence increase tail tardiness when mean environmental impact is controlled? Does minimizing conditional value-at-risk (CVaR) improve routing under matched computational effort? Can causal, bounded recourse improve a risk-aware plan during execution? The contribution lies in testing these three mechanisms within a common experimental design, rather than proposing CVaR or adaptive search as new algorithms.
+
+We model persistent disruption with an exogenous Hawkes process \citep{bacry2015hawkes,hawkes1971}. Its excitation state defines the operational memory index (OMI), the share of current intensity attributable to past events. The disruption process does not depend on vehicle delays or routing decisions. Routes differ in exposure because they depart at different times. The schedule recursion then determines how exposure translates into tardiness. With an exponential kernel, the excitation state admits a finite-dimensional Markov representation. The history dependence therefore concerns the routing state when that variable is omitted, not an intrinsically non-Markovian augmented system.
+
+For preoperational planning, mean-oriented and CVaR-oriented adaptive large neighborhood search (ALNS) share operators, initialization, random scenario banks and candidate-evaluation budgets. The objective combines distance, stochastic tardiness and capacity-violation penalties. We also examine whether feed-forward or recurrent reinforcement-learning policies add value as operator selectors, using adaptive ALNS and uniform selection as controls. Google OR-Tools provides a nominal deterministic reference \citep{ortools2023}, not an equal-budget stochastic competitor.
+
+During execution, a controller based on dynamic data-driven application systems (DDDAS) reconsiders an eligible vehicle's unexecuted route when the OMI enters a high-memory episode. Replanning uses only observed events and completed travel times. Future scenarios are sampled conditionally on those observations. The incumbent is retained unless the bounded search finds a better local conditional objective. The design distinguishes a decision-time estimate of tail risk from the cost of the single future trajectory subsequently realized.
+
+The experiments use nine operational instances derived from the Athens delivery dataset \citep{Vrani2025DataInBrief}, with six vehicles and 63--84 customers. The Hawkes process and tightened time windows define controlled stress conditions. They do not reconstruct Athens traffic incidents or contractual service conditions. The principal comparisons use all nine days, with deeper sequential experiments on three prospectively selected days.
+
+The results show that persistence increases upper-tail tardiness even under matched mean environmental impact. CVaR-oriented ALNS improves the aligned tail objective on every operational day. Learned operator selection shows no robust incremental advantage. Online recourse changes routes infrequently, and its local conditional improvements do not systematically lower realized cost. These findings distinguish the value of modeling persistence, protecting the initial plan against tail losses, and selectively adapting that plan as information arrives.
+
+\section{Related Work}
+\label{sec:related_work}
+
+\subsection{Vehicle routing with time windows under uncertainty}
+
+The vehicle routing problem with time windows (VRPTW) has developed from the
+classical deterministic formulation of \citet{Solomon1987} into a broad family
+of stochastic, robust, time-dependent, and dynamic routing models
+\citep{BraysyGendreau2005,Laporte2009,TothVigo2002}.
+Recent reviews stress that uncertainty is not characterized only by its marginal
+magnitude: the timing of information, temporal variation of travel conditions,
+and the possibility of reoptimization are central modeling choices
+\citep{Adamo2024,Mardesic2024,Ritzinger2016,ZhangVanWoensel2023}.
+Our setting keeps the daily customer set fixed before dispatch, while a common
+exogenous disruption environment evolves during execution. Dynamic adaptation
+therefore enters through causal residual-route reconsideration, not through
+new customer arrivals.
+
+\subsection{Risk-averse routing and tail performance metrics}
+
+Expectation-based objectives can understate operational exposure when a small
+number of severe delays dominate service penalties. Risk-averse routing therefore
+uses chance constraints, robust or distributionally robust formulations, quantiles,
+and coherent tail-risk measures such as Conditional Value-at-Risk (CVaR)
+\citep{RockafellarUryasev2000}. Distributionally robust vehicle-routing models have,
+for example, used CVaR approximations to control deadline violations when the
+underlying distribution is uncertain \citep{ZhangEtAl2021DRODeadlines}.
+We do not propose CVaR as a new method. Instead, we test its value in a controlled setting where a persistent disruption state shapes uncertainty and mean environmental impact is held fixed.
+
+\subsection{Metaheuristics and adaptive large neighborhood search}
+
+Adaptive Large Neighborhood Search (ALNS) is a well-established framework for
+rich routing problems \citep{Ropke2006ALNS}. Related ruin-and-recreate neighborhoods, including string removal, have been studied by Christiaens and Vanden Berghe (\citeyear{Christiaens2020SurveyVRPTW}). The defining feature of ALNS is adaptive
+operator selection based on observed search performance rather than a fixed
+neighborhood schedule. A recent systematic review of 211 VRP studies classifies removal and insertion operators. It reports strong performance for foresight-based operators such as regret insertion \citep{Voigt2025ALNS}.
+ALNS also remains relevant in explicitly dynamic VRPTW variants; for example,
+\citet{WangSunHuang2024} develop an ALNS reoptimization framework for a multi-depot
+dynamic VRPTW. These results motivate using adaptive ALNS as the main
+combinatorial benchmark here. Mean- and CVaR-oriented variants share the same
+adaptive machinery, neighborhoods, and stochastic budget, isolating the optimized
+risk functional.
+
+\subsection{Learning-augmented routing and reinforcement learning}
+
+Learned methods now span end-to-end route construction and augmentation of
+classical search. Early policy-gradient and attention models demonstrated that
+neural policies can construct competitive routing solutions
+\citep{Kool2019Attention,Nazari2018RL}. A 2024 survey synthesizes machine-learning
+approaches to VRPs \citep{Bogyrbayeva2024MLVRP}, and a 2025 review organizes recent
+routing work into construction- and improvement-based learning paradigms
+\citep{ZhouEtAl2025LearningRouting}. Hybrid RL--ALNS methods continue to appear,
+including PPO-guided operator control for VRPTW \citep{WangEtAl2025RLALNS}.
+The present learning component follows this hybrid paradigm: feed-forward and
+recurrent policies select destroy operators, while feasibility, repair, stochastic
+scoring, and acceptance remain in the common ALNS engine. This permits an
+incremental test against both adaptive ALNS and uniform operator selection, with
+offline training cost reported separately from the matched online search budget.
+
+\subsection{Temporal dependence, self-excitation, and dynamic control}
+
+Time-dependent and stochastic dynamic routing already establish that route quality
+can depend strongly on when travel conditions change and when new information is
+available \citep{Adamo2024,ZhangVanWoensel2023}. Self-exciting point processes
+provide a complementary mechanism for representing event clustering. Hawkes'
+original construction \citep{hawkes1971} has since been used broadly for clustered
+event processes, and a recent transportation example models road accidents in Rome
+with a spatio-temporal Hawkes process \citep{AlaimoDiLoroEtAl2025}.
+Here the Hawkes process is deliberately an \emph{experimental exogenous disruption
+model}: it is not calibrated from Athens incident arrivals and routing decisions do
+not feed back into its intensity. Its excitation state determines a common
+operational memory index (OMI), while different routes experience different exposure
+because they depart onto arcs at different times.
+
+Dynamic data-driven application systems (DDDAS) provide a natural systems concept
+for the execution stage because observations acquired during operation can update
+the state used for subsequent decisions \citep{Darema2004DDDAS}. Our implementation is causal and local. The residual problem is conditioned only on events and completed travel times observed before the decision epoch. Only the unexecuted suffix of the affected vehicle may change.
+
+\subsection{Positioning of this work}
+
+We bring these research streams together in a common CVRPTW experiment. An exogenous excitation state represents persistent disruptions, and matched controls separate persistence from average environmental impact. Mean- and CVaR-oriented routing share the same adaptive ALNS and stochastic budgets. We test learned operator selection against adaptive and uniform controls, rather than assuming it improves search. During execution, the controller considers bounded changes to the unexecuted route using only observations available at decision time.
+
+The experiments assess which of these mechanisms adds operational value under a common confirmatory protocol. They do not assume that Hawkes processes are the only way to model urban disruptions or that reinforcement learning is inherently superior.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{Fig1_architecture_v3.pdf}
+\caption{\textbf{Conceptual architecture of persistent-risk routing.} The disruption process is exogenous to routing. Baseline OD uncertainty and the Hawkes-derived OMI jointly determine effective arc travel times, while route choices determine the departure times at which the common environmental state is sampled. Preoperational risk-aware planning is followed by sequential execution. The DDDAS layer uses only the observed disruption prefix and completed travel times to reconsider the unexecuted vehicle suffix; the revised suffix then returns to execution. No route-to-Hawkes feedback is assumed (crossed dashed arrow).}
+\label{fig:architecture}
+\end{figure*}
+
+\section{Problem Formulation}
+\label{sec:formulation}
+
+We consider a stochastic capacitated vehicle routing problem with soft time
+windows in which vehicles operate under an exogenous disruption environment with
+temporal persistence. The formulation separates three components that play
+different roles during execution: (i) baseline origin--destination travel-time
+uncertainty, (ii) an exogenous self-exciting disruption process, and
+(iii) route-dependent schedule propagation. Routing decisions affect when a
+vehicle is exposed to the evolving disruption state, but they do not affect the
+disruption-generating process itself.
+\subsection{Network, routes, demands, and capacity}
+
+Let $G=(V,A)$ be a directed graph with depot $0$ and customer set
+$\mathcal{C}=\{1,\ldots,n\}$, so that $V=\{0\}\cup\mathcal{C}$.
+The fleet is denoted by $\mathcal{K}=\{1,\ldots,K\}$.
+Each customer $i\in\mathcal{C}$ is characterized by a weight demand $w_i$,
+a volume demand $v_i$, a service duration $s_i$, and a service window
+$[a_i,b_i]$.
+
+The upper endpoint $b_i$ is treated as a service target rather than as a hard
+feasibility cutoff: vehicles may serve a customer after $b_i$, but the resulting
+tardiness is penalized. Early arrival is permitted and induces waiting until
+$a_i$.
+
+A routing solution can be represented either by binary arc variables
+$x_{ij}^k\in\{0,1\}$ or equivalently by a collection of vehicle routes
+\[
+x=\{r_1,\ldots,r_K\},
+\qquad
+r_k=(0,i_{k,1},\ldots,i_{k,n_k},0).
+\]
+Each customer is assigned to exactly one route.
+
+Let $Q^W_k$ and $Q^V_k$ denote the weight and volume capacities of vehicle $k$.
+The corresponding route loads are
+\[
+L^W_k(x)=\sum_{i\in r_k\cap\mathcal{C}} w_i,
+\qquad
+L^V_k(x)=\sum_{i\in r_k\cap\mathcal{C}} v_i.
+\]
+Capacity excesses are
+\begin{align}
+	O_W(x)
+	&=
+	\sum_{k\in\mathcal{K}}
+	\left[L^W_k(x)-Q^W_k\right]_+,
+	\\
+	O_V(x)
+	&=
+	\sum_{k\in\mathcal{K}}
+	\left[L^V_k(x)-Q^V_k\right]_+,
+\end{align}
+where $[z]_+=\max\{z,0\}$.
+The implemented destroy--repair search enforces both capacity dimensions when
+constructing admissible routes; consequently, these violation terms are zero for
+all reported feasible solutions and serve as safeguards in the canonical scoring
+function.
+
+The deterministic routing distance is
+\begin{equation}
+	D(x)
+	=
+	\sum_{k\in\mathcal{K}}
+	\sum_{\ell=0}^{n_k}
+	d_{i_{k,\ell},i_{k,\ell+1}},
+	\label{eq:distance}
+\end{equation}
+where $i_{k,0}=i_{k,n_k+1}=0$ and $d_{ij}$ is the observed OD distance.
+\subsection{Baseline travel-time uncertainty}
+\label{subsec:baseline_tt}
+
+For each OD pair $(i,j)$, the operational data provide optimistic,
+most-likely, and pessimistic travel-time estimates,
+\[
+t^{\mathrm{opt}}_{ij},
+\qquad
+t^{\mathrm{ml}}_{ij},
+\qquad
+t^{\mathrm{pes}}_{ij}.
+\]
+These triplets are retained unchanged in the source data. For stochastic
+sampling only, occasional ordering inconsistencies are regularized as
+\begin{equation}
+	L_{ij}
+	=
+	\min\left\{
+	t^{\mathrm{opt}}_{ij},
+	t^{\mathrm{ml}}_{ij},
+	t^{\mathrm{pes}}_{ij}
+	\right\},
+	\qquad
+	M_{ij}=t^{\mathrm{ml}}_{ij},
+	\qquad
+	U_{ij}
+	=
+	\max\left\{
+	t^{\mathrm{opt}}_{ij},
+	t^{\mathrm{ml}}_{ij},
+	t^{\mathrm{pes}}_{ij}
+	\right\}.
+	\label{eq:pert_regularization}
+\end{equation}
+
+The baseline stochastic travel time
+$B_{ij}^{(\omega)}$ is sampled from a modified PERT distribution on
+$[L_{ij},U_{ij}]$ with mode $M_{ij}$ and shape parameter $\lambda_{\mathrm{PERT}}=4$.
+For $U_{ij}>L_{ij}$, the corresponding beta-shape parameters are
+\begin{align}
+	a_{ij}
+	&=
+	1+
+	\lambda_{\mathrm{PERT}}
+	\frac{M_{ij}-L_{ij}}{U_{ij}-L_{ij}},
+	\\
+	b_{ij}
+	&=
+	1+
+	\lambda_{\mathrm{PERT}}
+	\frac{U_{ij}-M_{ij}}{U_{ij}-L_{ij}}.
+\end{align}
+Degenerate triplets with $L_{ij}=U_{ij}$ yield a deterministic baseline time.
+
+The regularization in Eq.~\eqref{eq:pert_regularization} defines a valid sampling distribution. It does not modify the raw OD data.
+The nominal deterministic routing benchmark uses the corresponding nominal
+most-likely travel-time information rather than stochastic PERT draws.
+\subsection{Exogenous persistent disruption process}
+\label{subsec:hawkes}
+
+Temporal clustering of disruptions is represented by a univariate Hawkes
+process~\citep{bacry2015hawkes,hawkes1971}. Let
+$\{\tau_q\}_{q\ge1}$ denote disruption-event times. With an exponential kernel,
+the conditional event intensity is
+\begin{equation}
+	\lambda_H(t)
+	=
+	\mu
+	+
+	\xi
+	\sum_{\tau_q<t}
+	\exp\!\left[-\beta(t-\tau_q)\right],
+	\label{eq:hawkes_intensity}
+\end{equation}
+where $\mu>0$ is the baseline event rate, $\beta>0$ is the decay rate, and
+$\xi>0$ is the excitation amplitude.
+
+We parameterize the excitation amplitude as
+\begin{equation}
+	\xi=\eta\beta,
+	\qquad 0\leq\eta<1,
+	\label{eq:branching}
+\end{equation}
+so that $\eta=\xi/\beta$ is the Hawkes branching ratio.
+For constant $\mu$, the stationary mean event intensity is
+\begin{equation}
+	\bar{\lambda}
+	=
+	\frac{\mu}{1-\eta}.
+	\label{eq:hawkes_stationary_rate}
+\end{equation}
+
+The Hawkes process is \emph{exogenous to routing}.
+The event process is generated independently of route choices, realized
+travel times, and realized tardiness. A delayed vehicle therefore does not
+increase future Hawkes intensity. The interaction between the route and the
+disruption process occurs only through the times at which the route samples
+the external disruption state.
+
+For the exponential kernel, define the excitation state
+\begin{equation}
+	m(t)
+	=
+	\xi
+	\sum_{\tau_q<t}
+	\exp\!\left[-\beta(t-\tau_q)\right].
+	\label{eq:memory_state}
+\end{equation}
+Between events, $m(t)$ decays exponentially, and at a disruption event it jumps
+by $\xi$. Hence the exponential Hawkes model admits a finite-dimensional Markov
+embedding through $m(t)$. The process is therefore history-dependent relative
+to a conventional routing state that omits this variable, but it is not
+intrinsically non-Markovian once the excitation state is included.
+\subsection{Operational Memory Index and route exposure}
+\label{subsec:omi}
+
+We summarize the instantaneous contribution of past events to the current
+disruption intensity through the operational memory index (OMI),
+\begin{equation}
+	\mathrm{OMI}(t)
+	=
+	\frac{m(t)}
+	{\mu+m(t)}
+	\in[0,1].
+	\label{eq:omi}
+\end{equation}
+An OMI close to zero indicates that the current intensity is dominated by the
+baseline component $\mu$, whereas values close to one indicate that recent
+events dominate the instantaneous intensity.
+
+OMI is an \emph{environment-level} quantity: for a fixed Hawkes realization,
+the same function $\mathrm{OMI}(t)$ is available to every routing method.
+Methods do not suppress or modify OMI. They can, however, experience different
+\emph{route-dependent OMI exposure} because different routes depart on different
+arcs at different times.
+\subsection{Effective travel times and sequential execution}
+\label{subsec:execution}
+
+For scenario $\omega$, the effective travel time on arc $(i,j)$ when that arc
+is started at time $t$ is
+\begin{equation}
+	T_{ij}^{(\omega)}(t)
+	=
+	B_{ij}^{(\omega)}
+	\left[
+	1+\kappa\,\mathrm{OMI}^{(\omega)}(t)
+	\right],
+	\label{eq:effective_tt}
+\end{equation}
+where $\kappa\ge0$ controls the operational impact of the disruption state.
+
+Equation~\eqref{eq:effective_tt} defines exposure at \emph{arc departure}.
+Once an arc has been started, its travel-time multiplier is fixed; events that
+occur during traversal do not retrospectively modify that arc. They become
+observable only at a subsequent decision epoch.
+
+Consider route
+\[
+r_k=(0,i_1,\ldots,i_{n_k},0)
+\]
+under scenario $\omega$.
+Let $A_\ell^{(\omega)}$ denote arrival time at customer $i_\ell$,
+$S_\ell^{(\omega)}$ its service-start time, and
+$D_\ell^{(\omega)}$ the departure time after service.
+The execution recursion is
+\begin{align}
+	D_0^{(\omega)} &= 0,
+	\\
+	A_\ell^{(\omega)}
+	&=
+	D_{\ell-1}^{(\omega)}
+	+
+	T_{i_{\ell-1},i_\ell}^{(\omega)}
+	\!\left(D_{\ell-1}^{(\omega)}\right),
+	\\
+	S_\ell^{(\omega)}
+	&=
+	\max\left\{
+	A_\ell^{(\omega)},a_{i_\ell}
+	\right\},
+	\\
+	D_\ell^{(\omega)}
+	&=
+	S_\ell^{(\omega)}
+	+
+	s_{i_\ell},
+	\qquad
+	\ell=1,\ldots,n_k.
+	\label{eq:schedule_recursion}
+\end{align}
+
+Customer tardiness is measured at service start,
+\begin{equation}
+	Z_{i_\ell}^{(\omega)}(x)
+	=
+	\left[
+	S_\ell^{(\omega)}-b_{i_\ell}
+	\right]_+,
+	\label{eq:customer_tardiness}
+\end{equation}
+and total scenario tardiness is
+\begin{equation}
+	Z_x^{(\omega)}
+	=
+	\sum_{k\in\mathcal{K}}
+	\sum_{\ell=1}^{n_k}
+	Z_{i_\ell}^{(\omega)}(x).
+	\label{eq:total_tardiness}
+\end{equation}
+
+These recursions create route-level path dependence even though the disruption
+process itself is exogenous. An early travel-time realization can alter later
+departure times, deplete time-window slack, and thereby change the OMI values
+sampled by subsequent arcs. Two methods exposed to the same Hawkes trajectory
+can therefore experience different tardiness because their routes induce
+different temporal exposure profiles.
+\subsection{Mean- and tail-risk objectives}
+\label{subsec:risk_objective}
+
+For a routing solution $x$, we use the canonical risk-sensitive objective
+\begin{equation}
+	J_{\rho}(x)
+	=
+	\lambda_D D(x)
+	+
+	\lambda_T \rho(Z_x)
+	+
+	\lambda_W O_W(x)
+	+
+	\lambda_V O_V(x),
+	\label{eq:canonical_objective}
+\end{equation}
+where $\rho$ is either expected total tardiness,
+\[
+\rho(Z_x)=\mathbb{E}[Z_x],
+\]
+or Conditional Value-at-Risk,
+\[
+\rho(Z_x)=\CVaR_{\alpha}(Z_x).
+\]
+
+All principal experiments use $\alpha=0.95$.
+The same objective structure and penalty convention are used for ALNS and the
+learning-augmented variants; only the risk functional $\rho$ changes between
+mean-oriented and CVaR-oriented experiments.
+
+Given a frozen scenario bank
+$\Omega=\{\omega_1,\ldots,\omega_M\}$,
+the sample mean is
+\begin{equation}
+	\widehat{\mathbb{E}}_{\Omega}[Z_x]
+	=
+	\frac{1}{M}
+	\sum_{m=1}^{M}Z_x^{(\omega_m)}.
+\end{equation}
+Empirical CVaR is evaluated as the expected shortfall of the empirical
+distribution. Equivalently,
+\begin{equation}
+	\widehat{\CVaR}_{\alpha,\Omega}(Z_x)
+	=
+	\min_{\tau\in\mathbb{R}}
+	\left\{
+	\tau+
+	\frac{1}{(1-\alpha)M}
+	\sum_{m=1}^{M}
+	\left[
+	Z_x^{(\omega_m)}-\tau
+	\right]_+
+	\right\}.
+	\label{eq:empirical_cvar}
+\end{equation}
+This definition correctly handles finite samples and ties at the empirical
+quantile.
+
+Candidate and incumbent routes are compared on the \emph{same} frozen scenario
+bank whenever they compete within a search step. Using common random numbers reduces Monte Carlo comparison noise. It also ensures that competing algorithms are compared on the same stochastic realizations.
+\subsection{Optimization questions}
+
+The formulation leads to two distinct decision problems.
+
+The first is a \emph{preoperational planning problem}: before execution begins,
+find a route set that performs well under the full stochastic disruption
+environment. We compare mean-oriented and CVaR-oriented versions of
+Eq.~\eqref{eq:canonical_objective}.
+
+The second is an \emph{online residual-routing problem}: once execution is under
+way, determine whether the unexecuted suffix of an affected vehicle should be
+modified using only information observed up to the current decision epoch.
+This second problem is conditional, causal, and computationally bounded.
+It is developed in Section~\ref{sec:methods}.
+\section{Methodology}
+\label{sec:methods}
+
+The computational framework separates preoperational route optimization from
+online recourse. The same stochastic execution model is used throughout, but
+the information available to the optimizer differs between the two stages.
+Preoperational methods evaluate complete routes against frozen scenario banks.
+The DDDAS layer instead constructs a conditional scenario bank from the
+information available at the current execution time and optimizes only the
+remaining suffix of the triggered vehicle.
+\subsection{Scenario banks and common random numbers}
+\label{subsec:scenario_banks}
+
+A scenario bank contains two stochastic components: a realization of the
+exogenous Hawkes event process and a matrix of baseline OD travel-time draws.
+For a fixed route and scenario, sequential execution follows
+Eqs.~\eqref{eq:effective_tt}--\eqref{eq:total_tardiness}.
+
+Separate frozen scenario banks are used for training, validation, search, and
+final testing. Within a comparison, all competing methods are evaluated on the
+same final test scenarios. During local search, incumbent and candidate routes
+are also evaluated against the same search bank. This common-random-number
+design is central to the fairness protocol because route differences are
+evaluated under identical realizations of the external disruption environment.
+\subsection{Adaptive Large Neighborhood Search}
+\label{subsec:alns}
+
+Adaptive Large Neighborhood Search (ALNS) provides the combinatorial search
+backbone~\citep{Ropke2006ALNS}. Starting from a feasible route set $x_k$, each
+iteration applies a destroy operator followed by a repair procedure to construct
+a candidate $\widetilde{x}_k$.
+
+The destroy set contains random, worst-contribution, and Shaw-related removal
+operators. At each non-null proposal, the number of removed customers is
+generated from a fraction uniformly sampled between $0.10$ and $0.15$ of the
+current customer set, with at least two removals. Candidate reinsertion uses a
+randomized regret-2 procedure with feasible-position screening under both
+weight and volume capacities. High-regret choices are rank-biased rather than
+selected deterministically, allowing controlled diversification while preserving
+feasibility.
+
+A candidate is scored through the stochastic objective
+\[
+\widehat{J}_{\rho}(x;\Omega)
+\]
+on the current frozen scenario bank $\Omega$. Search uses simulated-annealing
+acceptance: an improving candidate is accepted, while a non-improving candidate
+may be accepted according to the current temperature. The initial temperature
+is $5$ and the cooling factor is $0.995$ for each evaluated non-null candidate.
+
+The baseline ALNS is genuinely adaptive. Operator weights are initialized
+equally and updated every 25 operator decisions using
+\begin{equation}
+	w_a^{\mathrm{new}}
+	=
+	0.8\,w_a^{\mathrm{old}}
+	+
+	0.2
+	\max\left\{
+	\frac{R_a}{N_a},
+	10^{-6}
+	\right\},
+	\label{eq:alns_weight_update}
+\end{equation}
+where $R_a$ is accumulated operator reward and $N_a$ is its number of uses in
+the adaptation window. Rewards distinguish three outcomes: creation of a global
+best solution, improvement of the current solution, and accepted
+non-improving movement. The corresponding rewards are $8$, $4$, and $1$,
+respectively.
+
+This adaptive baseline is used for both the mean-oriented and CVaR-oriented
+search. Consequently, the comparison
+\[
+\text{ALNS-Mean}
+\quad\text{versus}\quad
+\text{ALNS-CVaR}
+\]
+changes the risk functional being optimized rather than replacing a
+non-adaptive heuristic with an adaptive one.
+\subsection{Learning-augmented operator selection}
+\label{subsec:rl}
+
+We additionally investigate whether learned search control can improve upon the
+adaptive ALNS baseline. The learning component does not construct routes
+directly. Instead, it selects the destroy neighborhood used to propose the
+next ALNS move, while the same feasibility checks, repair mechanism, stochastic
+objective, and acceptance rule remain in force.
+
+At search step $k$, the policy observes the nine-dimensional state
+\begin{equation}
+	s_k=
+	\left(
+	\bar D_k,\,
+	\bar T^{\mathrm{nom}}_k,\,
+	u^W_k,\,
+	u^V_k,\,
+	\bar Z_k,\,
+	\sigma_{Z,k},\,
+	p^{\mathrm{OT}}_k,\,
+	\bar E^{\mathrm{OMI}}_k,\,
+	E^{\mathrm{OMI,max}}_k
+	\right),
+	\label{eq:rl_state}
+\end{equation}
+where the components are, respectively, normalized route distance, normalized
+nominal tardiness, maximum weight utilization, maximum volume utilization,
+normalized Monte Carlo mean tardiness, normalized Monte Carlo tardiness
+standard deviation, mean on-time service fraction, mean route OMI exposure,
+and maximum route OMI exposure.
+
+The last two quantities are route-exposure statistics and should not be
+interpreted as changes to the environmental OMI itself. They summarize the
+OMI values encountered at the route's actual arc-departure times.
+
+Two policy classes are considered. The feed-forward policy conditions directly
+on $s_k$. The recurrent policy uses a gated recurrent unit (GRU),
+\begin{equation}
+	h_k
+	=
+	\mathrm{GRU}_{\theta}(s_k,h_{k-1}),
+	\qquad
+	a_k
+	\sim
+	\pi_{\theta}(\cdot\mid h_k).
+	\label{eq:gru_policy}
+\end{equation}
+Only the newly observed state $s_k$ is processed at step $k$ together with the
+previous hidden state $h_{k-1}$; the full preceding sequence is not processed
+again.
+
+Learning is aligned with exactly the same stochastic objective used by the
+search. If $x_k$ is the incumbent route set and $\widetilde{x}_k$ the proposed
+candidate, both evaluated on scenario bank $\Omega_b$, the immediate learning
+signal is
+\begin{equation}
+	r_k
+	=
+	\widehat{J}_{\rho}(x_k;\Omega_b)
+	-
+	\widehat{J}_{\rho}(\widetilde{x}_k;\Omega_b).
+	\label{eq:rl_reward}
+\end{equation}
+Thus a positive reward corresponds to a candidate with a lower objective on the
+same stochastic realizations. Simulated-annealing acceptance is handled
+separately: it determines whether the candidate becomes the next search state,
+but it does not redefine the reward of a rejected proposal.
+
+Feed-forward and recurrent policies are evaluated against both the adaptive ALNS
+baseline and a uniform operator-selection control. Offline policy-training cost
+is accounted for separately from the online search budget, while final
+method-to-method search comparisons use matched candidate--scenario evaluation
+budgets. This design allows the learning component to be assessed as an
+empirical augmentation rather than assuming that recurrence must be beneficial
+because the environment contains temporal persistence.
+\subsection{Causal DDDAS recourse}
+\label{subsec:dddas}
+
+The dynamic data-driven application systems (DDDAS) component
+\citep{Darema2004DDDAS} operates during route execution.
+Unlike the preoperational optimizers, it has access only to information that
+would have been observed by the decision time.
+
+A decision epoch occurs immediately before a vehicle starts a new arc, after
+any waiting and service at its current node have been completed. At departure
+time $t_0$, the observable disruption history is
+\[
+\mathcal{H}_{t_0}
+=
+\{\tau_q:\tau_q<t_0\};
+\]
+events at or after $t_0$ are not available to the controller.
+Similarly, baseline travel times are regarded as observed only for arcs whose
+traversal has already been completed.
+
+For the exponential Hawkes model, the observed prefix determines the current
+excitation state
+\begin{equation}
+	s_H(t_0)
+	=
+	\sum_{\tau_q<t_0}
+	\exp[-\beta(t_0-\tau_q)],
+	\qquad
+	m(t_0)=\xi s_H(t_0).
+	\label{eq:conditional_hawkes_state}
+\end{equation}
+Future Hawkes events can therefore be generated conditionally from the pair
+$(t_0,s_H(t_0))$ without access to the unobserved future realization.
+
+Conditional scenario generation at $t_0$ follows three rules:
+\begin{enumerate}
+	\item the observed Hawkes prefix is held fixed and future events are sampled
+	conditionally from the state in
+	Eq.~\eqref{eq:conditional_hawkes_state};
+	
+	\item baseline travel times for already completed OD traversals retain their
+	observed realized values;
+	
+	\item baseline travel times for unobserved OD pairs are newly sampled from
+	the PERT model in Section~\ref{subsec:baseline_tt}.
+\end{enumerate}
+No latent future events and no unobserved entries of the originally realized OD
+matrix are supplied to the replanner.
+\subsection{Memory-triggered episodes}
+\label{subsec:trigger}
+
+Online reconsideration is governed by a prospectively specified OMI trigger.
+The controller is initially armed. The first eligible departure satisfying
+\begin{equation}
+	\mathrm{OMI}(t_0)\ge0.55
+	\label{eq:omi_trigger}
+\end{equation}
+opens a high-memory episode.
+The controller is rearmed only after a subsequent observed departure has
+$\mathrm{OMI}(t)<0.55$; no additional cooldown interval is imposed.
+
+The condition $\mathrm{OMI}\ge q$ holds if and only if $m/\mu\ge q/(1-q)$ (for $\mu>0$). At $q=0.55$, excitation from past events must be at least $11/9$ times the baseline intensity. Reconsideration is therefore restricted to states dominated by previous disruptions. For $q=0.50$ and $q=0.60$, the corresponding ratios are $1$ and $1.5$. Consider an event-free interval with a fixed initial excitation. Lowering the threshold extends the time above it by $\beta^{-1}\log[(q_2/(1-q_2))/(q_1/(1-q_1))]$ when moving from $q_2$ to $q_1$, provided both crossings occur within that interval. The threshold therefore has an interpretable effect on episode duration. We prespecified $0.55$ rather than optimizing it empirically. Section~\ref{subsec:results_dddas_operations} reports a descriptive sensitivity check using the archived attempt-level OMI values.
+
+Within an episode, each vehicle can receive at most one recourse attempt, and a
+vehicle is eligible only if at least two customers remain unserved on its
+current route. A trigger therefore denotes \emph{route reconsideration}, not
+mandatory rerouting.
+
+The online optimizer cannot change the already executed portion of the route.
+At the decision epoch, the following elements are fixed:
+the current vehicle node, its executed prefix, its customer assignment, and the
+final return to the depot. The decision variable is only the ordering of the
+remaining customers assigned to the triggered vehicle.
+\subsection{Conditional local CVaR replanning}
+\label{subsec:conditional_replanning}
+
+Let $r^{\mathrm{inc}}_{k,t_0}$ denote the incumbent residual suffix of triggered
+vehicle $k$ at time $t_0$. A conditional scenario bank
+$\Omega_{t_0}$ is generated from the observed information described above.
+The local online objective uses the same distance and tardiness weights as the
+preoperational formulation, with $\rho=\CVaR_{0.95}$.
+
+The incumbent and every candidate suffix are evaluated on the same conditional
+scenario bank. Define
+\begin{equation}
+	G_{t_0}
+	=
+	\widehat{J}_{\CVaR}
+	\left(
+	r^{\mathrm{inc}}_{k,t_0};
+	\Omega_{t_0}
+	\right)
+	-
+	\widehat{J}_{\CVaR}
+	\left(
+	r^{\mathrm{sel}}_{k,t_0};
+	\Omega_{t_0}
+	\right),
+	\label{eq:conditional_search_gain}
+\end{equation}
+where $r^{\mathrm{sel}}_{k,t_0}$ is the best suffix returned by the bounded
+search. The suffix is replaced only when the conditional search objective
+improves; hence an executed rerouting decision satisfies $G_{t_0}>0$ up to
+numerical tolerance.
+
+This is deliberately a \emph{local triggered-vehicle} recourse problem.
+It should not be interpreted as exact minimization of the conditional CVaR of
+the entire fleet. Final performance, however, is always measured by replaying
+the complete fleet execution under the same realized environmental trajectory.
+\subsection{Bounded online search}
+\label{subsec:bounded_search}
+
+Each conditional replanning attempt uses $100$ conditional scenarios.
+The ALNS search seeks to evaluate up to $250$ non-null candidate
+suffixes but is subject to a hard limit of $25{,}000$ operator decisions.
+Null proposals count against the operator-decision budget but require no
+scenario evaluation.
+
+If the target number of candidate evaluations is reached first, search terminates
+normally. If the operator-decision limit is reached first, the search terminates
+at the cap and returns the best admissible suffix found up to that point.
+Consequently, if $C\le250$ non-null candidates are actually evaluated, the
+conditional scenario-evaluation cost of that attempt is
+\begin{equation}
+	N_{\mathrm{eval}}
+	=
+	100(1+C),
+	\label{eq:conditional_budget}
+\end{equation}
+including the incumbent evaluation.
+
+The stopping rule makes online recourse computationally bounded even in residual
+states for which the destroy--repair neighborhood produces few non-null proposals.
+\subsection{Sequential execution algorithm}
+\label{subsec:sequential_algorithm}
+
+Algorithm~\ref{alg:sequential_dddas} summarizes the causal execution protocol.
+
+\begin{algorithm}[H]
+	\caption{Causal memory-triggered DDDAS recourse}
+	\label{alg:sequential_dddas}
+	\begin{algorithmic}[1]
+		\State Deploy a preoperational route set $x$
+		\State Initialize the Hawkes process and arm the episode trigger
+		\While{unserved customers remain}
+		\State Select the next vehicle departure in chronological order
+		\State Complete any waiting and service at the current node
+		\State Set current departure time $t_0$
+		\State Observe disruption events with $\tau_q<t_0$
+		\State Compute $m(t_0)$ and $\mathrm{OMI}(t_0)$
+		\If{$\mathrm{OMI}(t_0)<0.55$}
+		\State Rearm the trigger
+		\EndIf
+		\If{trigger is armed and $\mathrm{OMI}(t_0)\ge0.55$}
+		\State Open a high-memory episode and disarm the trigger
+		\EndIf
+		\If{vehicle is eligible for recourse in the current episode}
+		\State Construct a conditional scenario bank from observed information
+		\State Run bounded local ALNS--CVaR on the vehicle's residual suffix
+		\If{conditional objective improves}
+		\State Replace the unexecuted suffix
+		\EndIf
+		\State Mark the vehicle as attempted for the current episode
+		\EndIf
+		\State Start the next arc using
+		$1+\kappa\,\mathrm{OMI}(t_0)$
+		\State Hold that arc multiplier fixed until arrival
+		\State Register the realized baseline OD time as observed upon arrival
+		\EndWhile
+		\State Compute full-fleet realized distance, tardiness, and service outcomes
+	\end{algorithmic}
+\end{algorithm}
+
+The static and DDDAS executions used for paired evaluation share the same
+realized Hawkes path and baseline travel-time realization. Thus differences
+between them arise from route decisions rather than from different environmental
+draws.
+\subsection{Methodological separation of ex-ante and ex-post quantities}
+\label{subsec:exante_expost}
+
+A final distinction is essential for interpreting online performance.
+The quantity in Eq.~\eqref{eq:conditional_search_gain} is an
+\emph{ex-ante conditional} comparison based on a distribution of possible
+future continuations at the decision epoch. By contrast, realized route cost is
+computed after execution from the single future trajectory that actually occurs,
+\begin{equation}
+	J_{\mathrm{realized}}
+	=
+	D_{\mathrm{realized}}
+	+
+	2Z_{\mathrm{realized}},
+	\label{eq:realized_objective}
+\end{equation}
+for the confirmatory sequential experiment.
+
+Accordingly,
+\[
+G_{t_0}>0
+\]
+does not imply that the selected suffix must produce a lower
+$J_{\mathrm{realized}}$ on every subsequent realization.
+The former is a conditional risk statement; the latter is one sample from the
+conditional future distribution. Maintaining this separation prevents
+decision-time risk improvement from being conflated with guaranteed ex-post
+performance.
+\section{Experimental Design and Evaluation}
+\label{sec:experiments}
+
+The experimental design separates four questions that are often conflated in dynamic stochastic routing. First, does temporal persistence change routing risk? Second, does explicit tail-risk optimization improve planning before dispatch? Third, does learned operator selection improve adaptive search under a comparable computational budget? Finally, does causal online recourse add value once route execution has begun?
+
+All stochastic comparisons use common random numbers whenever methods are
+evaluated against one another. Search, validation, transfer, and sequential
+recourse experiments were frozen before the corresponding confirmatory
+comparisons were inspected. Results from earlier exploratory implementations are
+not included in the analyses reported below.
+\subsection{Athens-derived operational instances}
+\label{subsec:instances}
+
+The experiments use nine daily last-mile delivery instances derived from the
+Athens operational data described by \citet{Vrani2025DataInBrief}.
+The source data provide the spatial structure, customer orders, weight and
+volume demands, service information, and OD travel-time descriptors used to
+construct the routing instances.
+
+The nine days contain between 63 and 84 customer orders, excluding the depot,
+and exhibit substantial heterogeneity in daily demand and in the consistency of
+the OD travel-time triplets. Table~\ref{tab:instance_characteristics}
+summarizes the principal structural characteristics used in this study.
+
+\begin{table}[t]
+	\centering
+	\caption{Structural characteristics of the nine Athens-derived daily instances.
+		The final column reports the fraction of OD travel-time triplets requiring
+		ordering regularization for stochastic PERT sampling. The raw source values
+		themselves are not modified.}
+	\label{tab:instance_characteristics}
+	\begin{tabular}{rrrrr}
+		\toprule
+		Day &
+		Customers &
+		Weight (kg) &
+		Volume (m$^3$) &
+		PERT-reg. arcs (\%) \\
+		\midrule
+		1 & 78 & 1880.498 & 9.0200 & 7.61 \\
+		2 & 63 & 1394.549 & 5.2281 & 23.14 \\
+		3 & 67 &  687.633 & 4.0536 & 8.89 \\
+		4 & 69 & 1689.368 & 4.7584 & 0.62 \\
+		5 & 75 & 1270.167 & 4.4493 & 1.04 \\
+		6 & 77 & 1301.434 & 4.5925 & 2.93 \\
+		7 & 66 & 1034.561 & 3.6932 & 0.25 \\
+		8 & 74 & 1095.370 & 3.2131 & 0.22 \\
+		9 & 84 & 1301.537 & 5.3159 & 0.10 \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+The empirical routing data and the experimental disruption mechanism play
+different roles. The Athens data define the operational base instances, whereas
+the tightened service windows and Hawkes disruption process define controlled
+stress scenarios. The experiments are therefore controlled stress tests on Athens-derived operational instances. They do not reconstruct historical disruption events in Athens.
+
+The vehicle fleet is fixed at six vehicles. Weight and volume capacities are
+experimental design parameters established before the comparative analyses;
+they should not be interpreted as observed capacities of a specific Athens
+fleet. Capacity feasibility is enforced simultaneously in both dimensions.
+
+For the deterministic OR-Tools computations, continuous demand quantities are
+mapped to integer units without truncating positive demands. Weight is scaled by
+$10^3$ and volume by $10^6$ before integer optimization. Stochastic evaluation
+is subsequently carried out in the original physical units.
+
+The controlled stress protocol uses service-window widths of 180 minutes.
+The aim is to compare mean-oriented, tail-oriented, learning-augmented and dynamically adaptive routing policies under common service conditions. We do not attempt to reproduce a particular historical operating day.
+\subsection{Preoperational route initialization}
+\label{subsec:initialization}
+
+To avoid method-specific advantages arising from different starting solutions,
+route initialization is performed independently of the stochastic search
+methods.
+
+For the nine-day cross-instance experiment, a common OR-Tools initialization
+protocol was frozen before comparative stochastic optimization.
+The protocol tests a fixed ordered collection of standard first-solution
+strategies, including local cheapest insertion, path-most-constrained arc,
+savings, global-cheapest arc, and path-cheapest arc, combined with guided local
+search. Each strategy is allocated the same time allowance, and the first
+feasible solution generated by the frozen protocol is retained.
+
+This fallback mechanism is applied uniformly across days rather than selecting
+the best initializer retrospectively for each instance. In particular, different
+strategies may provide the first feasible route on different days without
+constituting instance-specific tuning.
+
+The earlier source-day learning validation on Day~1 uses its independently
+frozen Day~1 initialization. The subsequent nine-day experiment uses the common
+cross-day initialization protocol described above. Numerical results from these
+two stages are therefore interpreted within their respective experimental
+designs and are not pooled as if they arose from an identical initial route.
+\subsection{Nominal stochastic configuration}
+\label{subsec:nominal_configuration}
+
+The nominal persistent-disruption configuration uses
+\begin{equation}
+	\beta=0.60,
+	\qquad
+	\eta=0.35,
+	\qquad
+	\mu=0.01,
+	\qquad
+	\kappa=0.90.
+	\label{eq:nominal_hawkes_parameters}
+\end{equation}
+With the parameterization $\xi=\eta\beta$, the nominal excitation amplitude is
+$\xi=0.21$, and the stationary mean Hawkes event intensity is
+\begin{equation}
+	\bar{\lambda}
+	=
+	\frac{0.01}{1-0.35}
+	\simeq
+	0.01538.
+\end{equation}
+
+The modified PERT model uses
+$\lambda_{\mathrm{PERT}}=4$, and all tail-risk experiments use
+\begin{equation}
+	\alpha=0.95.
+\end{equation}
+The canonical objective weights are
+\begin{equation}
+	\lambda_D=1,
+	\qquad
+	\lambda_T=2,
+	\qquad
+	\lambda_W=\lambda_V=10.
+	\label{eq:objective_weights}
+\end{equation}
+Because weight and volume feasibility are enforced by the route-construction
+mechanism, the last two terms remain zero for reported feasible solutions.
+\subsection{Frozen stochastic evaluation banks}
+\label{subsec:frozen_banks}
+
+Four conceptually distinct scenario-bank roles are used:
+\[
+\Omega_{\mathrm{train}},
+\qquad
+\Omega_{\mathrm{val}},
+\qquad
+\Omega_{\mathrm{search}},
+\qquad
+\Omega_{\mathrm{test}}.
+\]
+The corresponding baseline configuration uses
+\begin{equation}
+	|\Omega_{\mathrm{train}}|
+	=
+	|\Omega_{\mathrm{val}}|
+	=
+	|\Omega_{\mathrm{search}}|
+	=
+	100,
+	\qquad
+	|\Omega_{\mathrm{test}}|
+	=
+	1000.
+	\label{eq:scenario_bank_sizes}
+\end{equation}
+
+Training scenarios are used only when fitting learned policies.
+Validation scenarios support policy selection without using the final test bank.
+Search scenarios are used to compare candidate and incumbent routes during
+optimization. The test bank is held out from search and is used only for final
+performance evaluation.
+
+Within any paired comparison, the same test scenarios are supplied to all
+methods. Candidate and incumbent solutions within ALNS or learned search also
+share the same search bank. Thus stochastic differences between methods are
+paired at the scenario level rather than being confounded with independently
+generated disruption realizations.
+\subsection{Search-budget matching}
+\label{subsec:fair_budget}
+
+A central objective of the experimental design is to distinguish algorithmic
+performance from computational expenditure. For the principal ALNS and frozen
+learned-policy comparisons, online search is therefore matched by the number of
+candidate-route--scenario evaluations.
+
+Each search uses $100$ search scenarios and evaluates up to $250$ non-null
+candidate route sets in addition to the incumbent. The nominal stochastic
+evaluation budget is consequently
+\begin{equation}
+	B_{\mathrm{search}}
+	=
+	100(1+250)
+	=
+	25{,}100
+	\label{eq:search_budget}
+\end{equation}
+scenario evaluations.
+
+The same search budget is applied to adaptive ALNS and to the feed-forward and
+GRU-guided variants. Runtime is reported as a complementary quantity, but is not
+used as the sole fairness criterion because stochastic objective evaluation and
+neighborhood generation have method-dependent computational structure.
+
+Offline RL training is \emph{not} included inside
+$B_{\mathrm{search}}$. Instead, it is reported separately as an additional
+up-front computational cost. In the source-day experiments, fitting one policy
+requires approximately $2.3\times10^5$ scenario evaluations, or roughly an order
+of magnitude more stochastic evaluations than one frozen-policy search.
+Reporting training separately makes the additional cost of policy learning explicit.
+\subsection{Source-day learning experiment}
+\label{subsec:source_day_rl}
+
+The first learning experiment is conducted on Day~1 and compares six
+risk--search combinations:
+\[
+\begin{array}{lll}
+	\text{ALNS-Mean},      &
+	\text{RL-FF-Mean},     &
+	\text{RL-GRU-Mean},
+	\\
+	\text{ALNS-CVaR},      &
+	\text{RL-FF-CVaR},     &
+	\text{RL-GRU-CVaR}.
+\end{array}
+\]
+Here ``FF'' denotes the feed-forward operator-selection policy and ``GRU''
+denotes the recurrent policy in Eq.~\eqref{eq:gru_policy}.
+
+Ten paired algorithmic repetitions are used for final source-day evaluation.
+The archived metadata record the same frozen scenario banks across all ten
+repetitions and uniform controls: 100 training, 100 validation, 100 search and
+1000 test scenarios, with respective seeds 41001, 42001, 43001 and 44001.
+Algorithmic training and search seeds vary across repetitions. Accordingly,
+the comparisons quantify algorithmic variability conditional on the recorded
+fixed banks, not variation across independently generated scenario banks. Learned policies are trained and validated before final test evaluation;
+the $1000$-scenario final test bank is not used for policy fitting or
+model selection.
+
+A uniform operator-selection policy is evaluated as an additional control.
+It uses the same search machinery and stochastic budget but samples among the
+available destroy operators uniformly rather than through learned or adaptive
+selection. This control is important because it distinguishes the value of a
+trained policy from improvements that could arise simply through stochastic
+operator variation.
+
+The source-day analysis therefore addresses two different questions:
+whether learned policies outperform the adaptive ALNS baseline, and
+whether any observed learned-policy advantage exceeds that of a simple uniform
+operator selector.
+\subsection{Zero-shot cross-day policy transfer}
+\label{subsec:transfer}
+
+Generalization is evaluated without target-day retraining.
+Policies are trained only on Day~1 and then transferred directly to Days~2--9.
+No target-day learning, fine-tuning, or target-specific adjustment of policy
+parameters is permitted.
+
+The transfer experiment uses 40 frozen source-policy checkpoints, corresponding
+to four checkpoints from each of ten source training repetitions. Every
+checkpoint is evaluated on the eight target days using the same target-day route
+initializations and stochastic evaluation protocol as the corresponding
+uniform-policy control.
+
+The primary transfer contrasts compare learned and uniform operator selection
+for both feed-forward and recurrent policies under the mean- and CVaR-oriented
+objectives. The target day, rather than an individual checkpoint or stochastic
+run, is the cross-instance unit of analysis. Four prespecified primary transfer
+contrasts are corrected jointly using the Holm procedure.
+
+This design tests zero-shot transportability of the learned search policy rather
+than its ability to be retrained on each new instance.
+\subsection{Persistence experiment}
+\label{subsec:persistence_experiment}
+
+A separate set of experiments isolates the effect of temporal persistence.
+The Hawkes branching ratio is varied over
+\begin{equation}
+	\eta
+	\in
+	\{0,\;0.15,\;0.35,\;0.55,\;0.70\}.
+	\label{eq:eta_grid}
+\end{equation}
+
+A direct change in $\eta$ would simultaneously alter event clustering and the
+stationary mean event rate. To prevent this confounding, the first control fixes
+the stationary mean intensity at its nominal value,
+$\bar{\lambda}$, by setting
+\begin{equation}
+	\mu_{\eta}
+	=
+	\bar{\lambda}(1-\eta).
+	\label{eq:mu_matched}
+\end{equation}
+Thus $\eta$ changes the temporal clustering of the disruption process without
+changing its stationary mean number of events.
+
+For this persistence experiment, the operational memory transformation that
+maps realized events into OMI retains the nominal decay and excitation
+parameters. This ensures that the $\eta=0$ generator provides a meaningful
+Poisson-like no-self-excitation comparison while the route can still experience
+nonzero disruption exposure when external events occur.
+
+Before routing comparisons, $10{,}000$ environmental trajectories are generated
+for each persistence regime. These simulations are used only to characterize
+the experimental manipulation---including event-count dispersion, no-event
+frequency, event timing, and time-averaged OMI---rather than to tune routing
+algorithms.
+\subsection{Mean-impact-matched persistence control}
+\label{subsec:mean_impact_control}
+
+Matching event intensity does not by itself guarantee equal mean operational
+impact because changes in clustering can alter the time profile of OMI.
+We therefore introduce a second, stricter control that matches the
+\emph{continuous-time mean environmental travel-time multiplier}
+\begin{equation}
+	\mathbb{E}_t
+	\left[
+	1+\kappa_{\eta}\mathrm{OMI}_{\eta}(t)
+	\right].
+	\label{eq:mean_multiplier_control}
+\end{equation}
+
+The nominal target is
+\[
+\mathbb{E}_t[M(t)]
+=
+1.052489.
+\]
+The resulting prospectively computed impact coefficients are
+\begin{equation}
+	\begin{array}{c|ccccc}
+		\eta
+		&0
+		&0.15
+		&0.35
+		&0.55
+		&0.70\\
+		\hline
+		\kappa_{\eta}
+		&0.6953
+		&0.7646
+		&0.9000
+		&1.1418
+		&1.4816.
+	\end{array}
+	\label{eq:kappa_matched_values}
+\end{equation}
+
+This control matches the continuous-time environmental mean multiplier, not the
+mean multiplier sampled by any particular route. Route-sampled exposure remains
+route-dependent because methods depart on arcs at different times.
+
+The confirmatory persistence-routing experiment is performed on Day~1 using ten
+paired repetitions per persistence regime. Candidate search uses $100$
+scenarios and final evaluation uses $1000$ scenarios. No search parameter is
+retuned as $\eta$ changes.
+
+The experiment evaluates both the direct change in routing tail risk as
+persistence increases and whether persistence systematically changes the
+relative advantage of CVaR-oriented over mean-oriented ALNS.
+\subsection{Nine-day risk-aware routing experiment}
+\label{subsec:nine_day_experiment}
+
+Cross-instance robustness of explicit tail-risk optimization is assessed on all
+nine Athens-derived days under the nominal disruption configuration.
+Three paired optimization repetitions are performed on each day using the
+common cross-day initialization protocol.
+
+The principal comparison is
+\[
+\text{ALNS-Mean}
+\quad\text{versus}\quad
+\text{ALNS-CVaR}.
+\]
+Both methods use the same adaptive ALNS engine, neighborhoods, search length,
+scenario-bank size, and final test bank. The comparison therefore isolates the
+effect of changing the optimized risk functional from expected tardiness to
+$\CVaR_{0.95}$.
+
+For each repetition, candidate search is based on $100$ stochastic scenarios and
+final evaluation on $1000$ held-out scenarios. The three optimization
+replications are first averaged within each operational day. Consequently, the
+cross-instance inferential unit is the \emph{day}, giving $n=9$ independent
+day-level contrasts rather than treating the 27 optimization runs as independent
+instances.
+
+The two prespecified primary contrasts are
+\begin{align}
+	\Delta J_{\mathrm{CVaR}}
+	&=
+	J_{\mathrm{CVaR}}(\text{ALNS-Mean})
+	-
+	J_{\mathrm{CVaR}}(\text{ALNS-CVaR}),
+	\label{eq:delta_j_cvar}
+	\\
+	\Delta T_{\mathrm{tail}}
+	&=
+	\CVaR_{0.95}(Z_{\text{ALNS-Mean}})
+	-
+	\CVaR_{0.95}(Z_{\text{ALNS-CVaR}}).
+	\label{eq:delta_tail}
+\end{align}
+Positive values favor CVaR-oriented search.
+
+Across-day uncertainty is summarized using bootstrap confidence intervals over
+the nine day-level contrasts. Because the direction of the paired contrast is
+prespecified, an exact two-sided sign-flip test is additionally used as a
+distribution-free check of cross-day consistency.
+\subsection{Confirmatory sequential DDDAS experiment}
+\label{subsec:r5h_design}
+
+The online DDDAS experiment is deliberately separated from the nine-day
+preoperational analysis. Its purpose is not to establish cross-instance
+superiority over the entire dataset, but to examine the mechanics and
+realized consequences of causal sequential recourse in greater depth.
+
+Three representative instances---Days~2, 5, and 7---were selected
+prospectively from the nine-day set using structural information only, before
+the confirmatory sequential outcomes were inspected. Day~1 was excluded from
+this selection because it had already been used extensively during development
+and runtime validation.
+
+For each selected day, the three independently generated ALNS-CVaR routes from
+the nine-day experiment are frozen as preoperational starting solutions.
+Twenty realized environmental trajectories are then generated per day.
+The same realized Hawkes and baseline travel-time trajectory is replayed across
+the three preoperational route replicates for a given day--path pair, producing
+\[
+3\ \text{days}
+\times
+3\ \text{route replicates}
+\times
+20\ \text{realized paths}
+=
+180
+\]
+paired static-versus-DDDAS executions.
+
+Because the same realized environment is shared across the three route
+replicates, these 180 runs do not constitute 180 independent environmental
+observations. There are instead
+\[
+3\times20=60
+\]
+unique day--realized-path environments.
+Recourse-search random seeds are distinct across route replicates so that the
+online optimizer itself does not reuse an identical random search trajectory.
+
+Each DDDAS recourse attempt uses $100$ conditional scenarios and the bounded
+stopping rule in Section~\ref{subsec:bounded_search}.
+Static and DDDAS execution share the same complete realized environmental path.
+The static comparator simply continues executing its frozen preoperational route,
+whereas DDDAS may alter eligible residual suffixes using only causally observed
+information.
+
+The realized composite criterion is
+\begin{equation}
+	J_{\mathrm{realized}}
+	=
+	D_{\mathrm{realized}}
+	+
+	2Z_{\mathrm{realized}},
+\end{equation}
+and paired contrasts are defined as
+\begin{align}
+	\Delta J
+	&=
+	J_{\mathrm{static}}
+	-
+	J_{\mathrm{DDDAS}},
+	\\
+	\Delta Z
+	&=
+	Z_{\mathrm{static}}
+	-
+	Z_{\mathrm{DDDAS}},
+	\\
+	\Delta D
+	&=
+	D_{\mathrm{static}}
+	-
+	D_{\mathrm{DDDAS}}.
+\end{align}
+Positive values favor DDDAS.
+
+For scientific summaries, the three route replicates are first averaged within
+each fixed day--realized-path pair. This yields 20 Monte Carlo path-level
+contrasts per selected day. Within-day uncertainty is summarized by
+nonparametric bootstrap confidence intervals over these 20 realized
+environments, conditional on the frozen three-route ensemble.
+
+Only three days are examined in this deep sequential experiment. We therefore
+do not use the 180 runs, or even the 60 path-level observations, as independent
+cross-instance replicates. Cross-day R5-H summaries are descriptive rather than
+population-level hypothesis tests. Cross-instance evidence is instead provided
+by the nine-day preoperational experiment in
+Section~\ref{subsec:nine_day_experiment}.
+
+No ``realized CVaR'' is constructed from an individual executed trajectory.
+The decision-time CVaR used by the online optimizer is a conditional
+distributional quantity, whereas each static--DDDAS comparison produces one
+subsequently realized outcome.
+\subsection{Performance measures}
+\label{subsec:performance_metrics}
+
+The principal routing measures are:
+\begin{enumerate}
+	\item total route distance $D$;
+	\item mean realized total tardiness $\mathbb{E}[Z]$;
+	\item $\CVaR_{0.95}(Z)$;
+	\item fraction of customers served on time;
+	\item maximum realized customer tardiness; and
+	\item the objective corresponding to the risk functional used in the
+	relevant experiment.
+\end{enumerate}
+
+Route-dependent mean and maximum OMI exposure are recorded as descriptive
+diagnostics. These quantities summarize the disruption states sampled at the
+actual departure times of the route and must not be interpreted as changes in
+the environmental Hawkes process itself.
+
+For learning experiments, computational accounting includes online
+candidate--scenario evaluations, search runtime, and offline training cost.
+For sequential DDDAS, additional operational measures include the number of
+high-memory episodes, recourse attempts, executed route changes, evaluated
+non-null candidates, operator decisions, decision-cap terminations, conditional
+scenario evaluations, and recourse runtime.
+
+A DDDAS trigger is therefore evaluated both as a computational event and as an
+operational decision. The opening of a high-memory episode does not imply that
+a route change will occur.
+\subsection{Paired analysis and inferential units}
+\label{subsec:inference}
+
+The experimental design consistently distinguishes stochastic repetitions from
+independent operational instances.
+
+For the Day~1 learning study, ten paired algorithmic repetitions quantify
+training and search variability conditional on the fixed scenario banks
+recorded in the archive.
+For zero-shot transfer, the target operational day is the cross-instance unit
+($n=8$).
+For the principal ALNS-Mean versus ALNS-CVaR comparison, the inferential unit is
+again the operational day ($n=9$), after averaging the three optimization
+replications within each day.
+For the deep DDDAS study, uncertainty is summarized separately within each of
+the three prospectively selected days, using the 20 realized environmental
+paths after averaging the three frozen route replicates.
+
+This hierarchy avoids treating algorithmic seeds or common-random-number
+replications as independent real-world instances.
+
+All reported method differences retain a fixed sign convention.
+For the nine-day risk experiment,
+\[
+\text{ALNS-Mean}-\text{ALNS-CVaR}>0
+\]
+favors CVaR-oriented optimization.
+For DDDAS,
+\[
+\text{static}-\text{DDDAS}>0
+\]
+favors dynamic recourse.
+For learned-versus-uniform transfer comparisons, the contrast is defined as
+\[
+\text{learned}-\text{uniform},
+\]
+so negative objective differences favor the learned policy.
+\subsection{Computational environment and reproducibility}
+\label{subsec:computational_environment}
+
+All final computations were executed on a single Apple-silicon workstation with
+an Apple M5 Max processor, 18 CPU cores, and 64~GB of memory. The computational
+pipeline uses Python~3.12.13, NumPy~1.26.4, pandas~3.0.5, SciPy~1.13.1,
+PyTorch~2.2.2, and Google OR-Tools~9.10.4067.
+
+The recurrent models are sufficiently small that GPU acceleration does not
+provide an advantage on the test platform; final learning and routing
+experiments therefore use CPU execution. Runtime comparisons are consequently
+made within a common hardware and software environment.
+
+Scenario seeds, train/validation/search/test separation, route initializations,
+method configurations, and confirmatory sequential schedules are stored as
+reproducibility metadata. Common-random-number checks and sequential replay
+tests verify that static and dynamic methods observe identical realized
+environmental trajectories whenever a paired comparison requires them.
+\section{Results}
+\label{sec:results}
+
+The results follow the four questions in Section~\ref{sec:experiments}. We first verify that the persistence manipulation
+changes the temporal organization of disruption events rather than merely their
+mean frequency. We then examine how this persistence affects routing risk under
+the mean-impact-matched control. Next, we assess the cross-instance value of
+explicit CVaR optimization and the incremental contribution of learned operator
+selection. Finally, we evaluate the causal sequential DDDAS mechanism on the
+three prospectively selected representative days.
+\subsection{Persistence reorganizes disruption exposure into intermittent bursts}
+\label{subsec:results_environment}
+
+The environmental simulation confirms that increasing the Hawkes branching
+ratio changes the temporal organization of disruptions substantially even when
+the stationary mean event intensity is held fixed through
+Eq.~\eqref{eq:mu_matched}.
+Across $10{,}000$ simulated environmental trajectories per regime, the mean
+number of events remained approximately constant, whereas event-count
+dispersion increased sharply with persistence.
+
+Table~\ref{tab:environmental_persistence} summarizes the principal diagnostics.
+The event-count Fano factor increased from approximately $1.02$ at $\eta=0$ to
+$11.02$ at $\eta=0.70$. At the same time, the probability of observing no
+event over the operating horizon increased from $0.03\%$ to $9.17\%$.
+The probability of an event occurring within the first 60 minutes decreased
+from $0.608$ to $0.238$.
+
+\begin{table}[t]
+	\centering
+	\caption{Environmental diagnostics for the stationary-rate-matched persistence
+		experiment. Each row is based on $10{,}000$ simulated Hawkes trajectories.
+		Increasing $\eta$ changes temporal clustering while the stationary mean event
+		rate is held fixed.}
+	\label{tab:environmental_persistence}
+	\begin{tabular}{rrrrr}
+		\toprule
+		$\eta$ &
+		Fano factor &
+		$P(N=0)$ &
+		$P(\tau_1\le60)$ &
+		Mean time-OMI \\
+		\midrule
+		0.00 & 1.02  & 0.0003 & 0.6081 & 0.07550 \\
+		0.15 & 1.40  & 0.0014 & 0.5432 & 0.06865 \\
+		0.35 & 2.44  & 0.0052 & 0.4528 & 0.05832 \\
+		0.55 & 4.77  & 0.0282 & 0.3437 & 0.04597 \\
+		0.70 & 11.02 & 0.0917 & 0.2376 & 0.03543 \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+The declining time-averaged OMI should not be interpreted as evidence that a
+more persistent environment is ``safer.'' Rather, higher persistence
+concentrates disruption activity into more strongly clustered episodes separated
+by longer quiet periods. Consistently with this interpretation, the upper tail
+of instantaneous OMI remains high across regimes, with its $0.99$ quantile close
+to $0.94$ throughout the persistence grid.
+
+These environmental diagnostics are summarized in Fig.~\ref{fig:persistence_environment}.
+Thus, the persistence manipulation primarily changes the \emph{temporal
+	structure} of environmental exposure: diffuse disruption activity at low
+$\eta$ is replaced by increasingly intermittent and clustered bursts as
+$\eta$ increases.
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{Fig2_environment_v3.pdf}
+\caption{\textbf{Persistence reorganizes disruption activity under matched stationary event intensity.} (a) Event-count overdispersion rises sharply with the Hawkes branching ratio; the dashed line marks the Poisson reference (Fano factor $=1$). (b) Higher persistence produces more event-free horizons and fewer early events, consistent with longer quiet intervals separated by clustered disruption episodes. (c) Time-averaged OMI decreases as exposure becomes more intermittent; this lower mean should not be interpreted as lower upper-tail routing risk. Environmental diagnostics use 10,000 trajectories per persistence regime.}
+\label{fig:persistence_environment}
+\end{figure*}
+
+\subsection{Persistence increases tail risk under matched mean environmental impact}
+\label{subsec:results_persistence}
+
+The mean-impact-matched experiment isolates the operational consequences of
+this change in temporal structure.
+The impact coefficient $\kappa_{\eta}$ is adjusted according to
+Eq.~\eqref{eq:kappa_matched_values} so that the continuous-time mean
+environmental travel-time multiplier remains fixed across persistence regimes.
+
+Despite this control, routing tail risk increases markedly with persistence.
+For the deterministic OR-Tools route, mean tardiness increases from
+$13.42$ at $\eta=0$ to $17.19$ at $\eta=0.70$, while
+$\CVaR_{0.95}$ of total tardiness increases from $60.74$ to $113.24$.
+Across the ten paired repetitions, the increase in OR-Tools tail tardiness
+between $\eta=0$ and $\eta=0.70$ is
+\begin{equation}
+	\Delta\CVaR_{0.95}
+	=
+	52.503,
+	\qquad
+	95\%~\mathrm{CI}
+	=
+	[49.140,\;55.932],
+\end{equation}
+with all ten paired differences positive
+(exact two-sided sign-flip $p=0.00195$).
+Mean tardiness increases by $3.771$ minutes
+($95\%$ CI $[3.408,4.125]$, $p=0.00195$).
+
+An increase also occurs at the nominal persistence level:
+relative to $\eta=0$, OR-Tools $\CVaR_{0.95}$ increases by $12.777$ at
+$\eta=0.35$, again with all ten paired contrasts positive
+($p=0.00195$).
+
+Figure~\ref{fig:tailrisk_persistence} visualizes the resulting upper-tail increase.
+Table~\ref{tab:persistence_routing} shows the corresponding aggregate
+performance of the three preoperational routing strategies at selected
+persistence levels.
+
+\begin{table*}[t]
+	\centering
+	\caption{Routing performance under the mean-environmental-impact-matched
+		persistence control. Values are averages over ten paired repetitions.
+		$J_{\mathrm{CVaR}}=D+2\CVaR_{0.95}(Z)$.}
+	\label{tab:persistence_routing}
+		\footnotesize
+	\begin{tabular}{llrrrr}
+		\toprule
+		$\eta$ &
+		Method &
+		Distance &
+		Mean tardiness &
+		$\CVaR_{0.95}$ tardiness &
+		$J_{\mathrm{CVaR}}$ \\
+		\midrule
+		0.00 &
+		OR-Tools &
+		367.20 & 13.415 & 60.741 & 488.682 \\
+		&
+		ALNS-Mean &
+		371.76 & 1.550 & 15.780 & 403.320 \\
+		&
+		ALNS-CVaR &
+		376.62 & 0.599 & 8.228 & 393.075 \\
+		\midrule
+		0.35 &
+		OR-Tools &
+		367.20 & 14.249 & 73.518 & 514.236 \\
+		&
+		ALNS-Mean &
+		373.28 & 1.468 & 16.580 & 406.441 \\
+		&
+		ALNS-CVaR &
+		378.22 & 0.801 & 8.701 & 395.622 \\
+		\midrule
+		0.70 &
+		OR-Tools &
+		367.20 & 17.187 & 113.244 & 593.688 \\
+		&
+		ALNS-Mean &
+		373.95 & 2.924 & 33.443 & 440.836 \\
+		&
+		ALNS-CVaR &
+		378.21 & 1.872 & 21.612 & 421.434 \\
+		\bottomrule
+	\end{tabular}
+\end{table*}
+
+The increase in tail risk cannot be attributed simply to a larger average
+environmental multiplier. For the unchanged OR-Tools route, for example, the
+route-sampled mean travel-time multiplier is approximately $1.0483$ at
+$\eta=0$ and $1.0458$ at $\eta=0.70$, despite the sharp increase in
+$\CVaR_{0.95}$. This pattern points to the temporal concentration of disruption exposure, rather than a larger average route-level multiplier.
+
+The relative advantage of CVaR-oriented search does not, however, increase
+robustly with persistence. Define
+\[
+G(\eta)
+=
+J_{\mathrm{CVaR}}(\text{ALNS-Mean})
+-
+J_{\mathrm{CVaR}}(\text{ALNS-CVaR}).
+\]
+Although the point estimate increases between $\eta=0$ and $\eta=0.70$,
+the paired interaction contrast is
+\begin{equation}
+	G(0.70)-G(0)
+	=
+	9.157,
+	\qquad
+	95\%~\mathrm{CI}
+	=
+	[-15.230,\;33.310],
+\end{equation}
+with six positive and four negative paired differences
+($p=0.494$).
+Persistence therefore produces a strong direct increase in tail risk, but the
+present data do not support the stronger claim that persistence systematically
+amplifies the \emph{relative} benefit of CVaR-oriented search.
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.667\textwidth]{Fig3_tailrisk_persistence_v3.pdf}
+\caption{\textbf{Routing tail risk under the mean-environmental-impact-matched persistence control.} Upper-tail tardiness rises strongly with persistence even though the continuous-time mean environmental travel-time multiplier is matched across regimes. OR-Tools uses the same deterministic route across persistence levels; ALNS-Mean and ALNS-CVaR use the same adaptive search engine but optimize different risk functionals. Values are averages over ten paired repetitions.}
+\label{fig:tailrisk_persistence}
+\end{figure}
+
+\subsection{CVaR-oriented ALNS improves tail-risk performance across all nine days}
+\label{subsec:results_nineday}
+
+The principal cross-instance comparison evaluates ALNS-Mean and ALNS-CVaR
+under the nominal disruption configuration on all nine Athens-derived
+operational days.
+The two methods use the same adaptive search engine, initial routes,
+neighborhoods, stochastic search budget, and held-out test scenarios.
+Only the risk functional used during optimization differs.
+
+The result is consistent across all nine instances.
+Table~\ref{tab:nineday_gains} reports the day-level paired gains, after averaging
+the three optimization repetitions within each day.
+Positive values favor ALNS-CVaR.
+
+\begin{table}[t]
+	\centering
+	\caption{Day-level gains of ALNS-CVaR relative to ALNS-Mean under the nominal
+		persistent-disruption configuration. Positive values favor CVaR-oriented
+		optimization.}
+	\label{tab:nineday_gains}
+	\begin{tabular}{rrr}
+		\toprule
+		Day &
+		$\Delta J_{\mathrm{CVaR}}$ &
+		$\Delta\CVaR_{0.95}(Z)$ \\
+		\midrule
+		1 & 10.545 &  6.789 \\
+		2 &  4.960 &  4.097 \\
+		3 &  1.832 &  1.483 \\
+		4 & 11.609 & 12.555 \\
+		5 &  1.773 &  5.570 \\
+		6 &  8.968 &  4.801 \\
+		7 & 10.856 &  9.428 \\
+		8 & 13.562 & 11.531 \\
+		9 & 13.396 &  9.231 \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+For the tail-oriented objective,
+\begin{equation}
+	\overline{\Delta J_{\mathrm{CVaR}}}
+	=
+	8.611,
+\end{equation}
+with day-level standard deviation $4.628$, median $10.545$, and bootstrap
+$95\%$ confidence interval
+\begin{equation}
+	[5.662,\;11.314].
+\end{equation}
+All nine day-level contrasts are positive, giving an exact two-sided sign-flip
+$p=0.00391$.
+
+The same cross-instance consistency is observed directly for tail tardiness:
+\begin{equation}
+	\overline{\Delta\CVaR_{0.95}(Z)}
+	=
+	7.276,
+\end{equation}
+with standard deviation $3.663$, median $6.789$, and bootstrap $95\%$
+confidence interval
+\begin{equation}
+	[5.027,\;9.522].
+\end{equation}
+Again, all nine day-level contrasts favor ALNS-CVaR
+($p=0.00391$).
+
+Aggregating descriptively across the nine days, ALNS-CVaR attains mean distance
+$406.55$, mean tardiness $1.92$, tail tardiness $15.84$, and on-time service
+fraction $0.9945$. The corresponding ALNS-Mean values are $400.61$, $3.24$,
+$23.12$, and $0.9911$, respectively. Thus CVaR optimization accepts a modest
+increase in route distance---approximately $5.94$ distance units on average---in
+exchange for lower mean and substantially lower upper-tail tardiness.
+
+This trade-off is reflected in the aligned tail-risk objective:
+the average $J_{\mathrm{CVaR}}$ is $438.23$ for ALNS-CVaR compared with
+$446.85$ for ALNS-Mean. The deterministic OR-Tools route is shorter on average
+($398.87$), but produces substantially greater mean tardiness ($11.28$) and
+tail tardiness ($47.39$), yielding average
+$J_{\mathrm{CVaR}}=493.65$.
+
+Figure~\ref{fig:crossday_cvar} shows the day-level consistency of both prespecified contrasts.
+The nine-day result is therefore not that CVaR optimization dominates every
+individual performance component. Rather, it consistently trades a small
+distance increase for a sufficiently large reduction in upper-tail service
+failure to improve the prespecified risk-oriented objective on every operational
+day.
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{Fig4_crossday_v3.pdf}
+\caption{\textbf{Cross-instance gains from explicit CVaR-oriented planning.} Day-level contrasts compare ALNS-Mean with ALNS-CVaR after averaging the three paired optimization repetitions within each operational day; positive values favor CVaR-oriented search. (a) The aligned tail-risk objective improves on all nine days. (b) $\mathrm{CVaR}_{0.95}$ tardiness likewise improves on all nine days. The diamond and dashed vertical line report the across-day mean; the horizontal bar is the bootstrap 95\% confidence interval.}
+\label{fig:crossday_cvar}
+\end{figure*}
+
+\subsection{Learned operator selection does not provide a robust incremental advantage}
+\label{subsec:results_rl}
+
+The Day~1 learning experiment evaluates whether feed-forward or recurrent
+operator selection improves on the adaptive ALNS backbone when the
+online stochastic search budget is held fixed.
+
+Table~\ref{tab:rl_day1} reports the ten-repetition source-day results.
+For mean-oriented optimization, the three methods produce closely overlapping
+performance. For CVaR-oriented optimization, the learned policies have somewhat
+lower point estimates of the aligned objective than ALNS-CVaR, but the
+between-method uncertainty remains substantial.
+
+\begin{table*}[t]
+	\centering
+	\caption{Day~1 learning results over ten paired algorithmic repetitions conditional on fixed scenario banks.
+		Values are mean $\pm$ standard deviation. The final column reports the objective
+		aligned with the criterion being optimized: $J_{\mathrm{mean}}$ for
+		mean-oriented rows and $J_{\mathrm{CVaR}}$ for CVaR-oriented rows.}
+	\label{tab:rl_day1}
+		\footnotesize
+	\begin{tabular}{llrrr}
+		\toprule
+		Criterion &
+		Method &
+		Mean tardiness &
+		$\CVaR_{0.95}$ tardiness &
+		Aligned objective \\
+		\midrule
+		Mean &
+		ALNS &
+		$1.440\pm1.017$ &
+		$17.407\pm10.885$ &
+		$374.970\pm3.240$ \\
+		&
+		RL-FF &
+		$1.783\pm1.489$ &
+		$19.082\pm14.064$ &
+		$375.585\pm3.629$ \\
+		&
+		RL-GRU &
+		$1.355\pm0.951$ &
+		$16.322\pm10.320$ &
+		$375.479\pm3.225$ \\
+		\midrule
+		CVaR &
+		ALNS &
+		$0.812\pm0.685$ &
+		$9.413\pm5.879$ &
+		$396.437\pm13.213$ \\
+		&
+		RL-FF &
+		$0.515\pm0.334$ &
+		$7.785\pm3.995$ &
+		$393.670\pm12.277$ \\
+		&
+		RL-GRU &
+		$0.708\pm0.741$ &
+		$8.501\pm7.323$ &
+		$393.181\pm15.841$ \\
+		\bottomrule
+	\end{tabular}
+\end{table*}
+
+Figure~\ref{fig:rl_validation} places these source-day point estimates beside the separate offline training burden.
+The paired contrasts do not establish a robust advantage of either learned
+policy over adaptive ALNS: the corresponding confidence intervals include zero.
+Likewise, learned operator selection does not significantly outperform the
+uniform operator-selection control under the matched search budget; the
+associated source-day comparisons all have $p>0.59$. These comparisons and
+confidence intervals are conditional on the recorded fixed scenario banks.
+
+The lack of a source-day significance result is reinforced by the zero-shot
+transfer experiment.
+Policies trained only on Day~1 are applied without fine-tuning to Days~2--9.
+Across the four prespecified learned-versus-uniform contrasts---feed-forward and
+GRU policies under mean- and CVaR-oriented objectives---none remains significant
+after Holm correction at the target-day level.
+
+These results do not imply that learning-based operator selection is generally
+ineffective. They show instead that, under the present state representation,
+training protocol, and matched online-search budget, the learned selectors do
+not demonstrate a reproducible incremental advantage over either genuine
+adaptive ALNS or simple uniform operator selection.
+
+The recurrent policy also fails to exhibit a consistent advantage over the
+feed-forward alternative. Thus, although the environment contains temporal
+persistence, recurrence itself does not guarantee improved search control once
+the relevant environmental and route-exposure summaries are already represented
+in the observable state.
+
+This conclusion is especially relevant when computational cost is considered.
+Training one policy requires approximately $2.3\times10^5$ scenario
+evaluations, around $9$--$10$ times the stochastic evaluation cost of a single
+frozen-policy search. The offline learning cost therefore represents a
+substantial additional expenditure that is not justified by a corresponding
+robust performance gain in these experiments.
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{Fig5_RL_v3.pdf}
+\caption{\textbf{Source-day performance and computational burden of learned operator selection.} (a,b) Points show the mean aligned objective and error bars one standard deviation over ten paired Day~1 repetitions; the dotted line marks the ALNS mean. These panels summarize algorithmic variability conditional on the recorded fixed scenario banks; the paired inferential comparisons reported in the text do not establish a robust learned-policy advantage. (c) Offline policy fitting requires approximately $2.3\times10^5$ scenario evaluations per policy, about 9.2 times the stochastic evaluation budget of one frozen-policy search.}
+\label{fig:rl_validation}
+\end{figure*}
+
+\subsection{Sequential DDDAS acts as selective rather than systematic recourse}
+\label{subsec:results_dddas}
+
+The confirmatory DDDAS experiment evaluates sequential recourse on Days~2, 5,
+and 7 using $180$ paired static-versus-DDDAS executions.
+These correspond to $60$ unique day--environment combinations, with three
+frozen preoperational ALNS-CVaR route replicates evaluated against each
+realized environmental trajectory.
+
+Table~\ref{tab:dddas_scientific} reports the principal paired outcomes after
+first averaging the three route replicates within each day--realized-path unit.
+Positive differences favor DDDAS.
+
+\begin{table*}[t]
+	\centering
+	\caption{Sequential DDDAS realized-performance contrasts. Values are means over
+		20 realized environmental paths after averaging the three frozen
+		preoperational-route replicates within each path. Parentheses give
+		path-bootstrap $95\%$ confidence intervals. Positive values favor DDDAS.}
+	\label{tab:dddas_scientific}
+		\footnotesize
+	\begin{tabular}{rrrr}
+		\toprule
+		Day &
+		$\Delta J_{\mathrm{realized}}$ &
+		$\Delta Z_{\mathrm{realized}}$ &
+		$\Delta D_{\mathrm{realized}}$ \\
+		\midrule
+		2 &
+		$-0.169\;[-0.472,\;0.182]$ &
+		$ 0.058\;[0.000,\;0.173]$ &
+		$-0.285\;[-0.505,\;-0.087]$ \\
+		5 &
+		$ 0.087\;[-0.377,\;0.549]$ &
+		$ 0.056\;[-0.131,\;0.257]$ &
+		$-0.025\;[-0.300,\;0.202]$ \\
+		7 &
+		$ 0.122\;[-1.481,\;2.200]$ &
+		$ 0.416\;[-0.298,\;1.396]$ &
+		$-0.710\;[-1.100,\;-0.372]$ \\
+		\bottomrule
+	\end{tabular}
+\end{table*}
+
+There is no systematic improvement in the realized composite objective.
+The mean of the three day-level $\Delta J$ values is only $0.013$, with
+Day~2 favoring static execution and Days~5 and 7 showing small positive mean
+differences whose bootstrap intervals include zero.
+
+Distance displays a clearer pattern.
+DDDAS increases realized distance on average on all three days:
+\[
+\Delta D
+=
+-0.285,\;-0.025,\;-0.710
+\]
+for Days~2, 5, and 7, respectively.
+For Days~2 and 7, the entire path-bootstrap interval is below zero.
+Mean tardiness moves in the opposite direction on all three days, but the
+estimated improvements are small relative to their uncertainty.
+
+Day~7 illustrates the distinction particularly clearly.
+Its mean realized objective difference is slightly positive
+($0.122$), whereas the median is negative ($-0.033$).
+A leave-one-realized-path-out sensitivity analysis gives
+$\Delta J$ means ranging from $-0.717$ to $0.575$.
+The positive mean is therefore strongly influenced by a rare path on which
+DDDAS avoids substantial tardiness. No observation is removed from the reported
+analysis; the leave-one-out calculation is used only to characterize
+sensitivity of the descriptive mean.
+\subsection{Most DDDAS triggers leave the incumbent route unchanged}
+\label{subsec:results_dddas_operations}
+
+The online mechanism is markedly conservative in its actual routing actions.
+Across the 180 sequential executions, the controller performs 523 recourse
+attempts but only 87 result in a route modification:
+\begin{equation}
+	\frac{87}{523}
+	=
+	16.6\%.
+\end{equation}
+The remaining attempts retain the incumbent residual route.
+
+At the run level, 115 of the 180 static--DDDAS comparisons contain no route
+change at all. For these 115 runs, static and DDDAS distance, tardiness, and
+realized objective are identical to numerical precision.
+Only 65 runs contain one or more actual route changes.
+
+Table~\ref{tab:dddas_operational} summarizes the operational behavior by day.
+
+\begin{table}[t]
+	\centering
+	\caption{Operational behavior of the bounded DDDAS controller.}
+	\label{tab:dddas_operational}
+	\begin{tabular}{rrrrrr}
+		\toprule
+		Day &
+		Runs &
+		Episodes &
+		Attempts &
+		Changes &
+		Cap terminations \\
+		\midrule
+		2 & 60 & 110 & 151 & 24 & 62 \\
+		5 & 60 & 151 & 199 & 23 & 83 \\
+		7 & 60 & 130 & 173 & 40 & 49 \\
+		\midrule
+		Total &
+		180 & 391 & 523 & 87 & 194 \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+The $25{,}000$-operator-decision cap is reached in 194 attempts,
+or $37.1\%$ of all recourse attempts.
+Only three of these capped searches ultimately produce a route change.
+Thus, in the great majority of cap-limited residual states, the bounded search
+exhausts its operator-decision budget without identifying a suffix that
+improves sufficiently on the incumbent conditional objective.
+
+An audit of the archived attempts helps explain why the search reaches the cap. Of the 194 capped attempts, 182 evaluate no non-null candidate and 186 evaluate at most one. The capped attempts account for 4,850,000 operator decisions, of which 4,848,840 are null proposals, but only 135,400 scenario evaluations. All 43 attempts with two remaining customers terminate at the cap without evaluating an alternative. The proposal mechanism is inefficient on short residual routes. Increasing the decision budget alone is unlikely to address this problem. Candidate evaluations are counted as recorded; they need not correspond to globally unique suffix permutations.
+
+To assess proximity to the OMI trigger, Table~\ref{tab:omi_sensitivity} screens the 523 archived attempts at nearby higher thresholds. At $q=0.575$, 499 attempts (95.4\%) have OMI at or above the threshold; at $q=0.60$, 484 (92.5\%) do. The original decisions include 87 changes. Of these, 83 occur at or above 0.575 and 80 at or above 0.60. These are descriptive counts on the original trajectory of decisions, not results of alternative threshold policies. Lower thresholds could introduce earlier attempts that the archive cannot identify. Higher thresholds can change episode boundaries, eligibility, departure times and routes. A paired sequential replay is therefore needed to quantify the effect on realized cost or runtime. Most observed attempts are not marginal crossings. However, this check does not establish the robustness of the full policy.
+
+\begin{table}[t]
+\centering
+\caption{Post hoc screening of the archived recourse attempts by OMI. Counts retain the original decisions and do not simulate alternative policies.}
+\label{tab:omi_sensitivity}
+\begin{tabular}{rrrrr}
+\toprule
+Threshold & Excitation/baseline & Attempts & Changes & Cap hits \\
+\midrule
+0.55 & 1.222 & 523 & 87 & 194 \\
+0.575 & 1.353 & 499 & 83 & 184 \\
+0.60 & 1.500 & 484 & 80 & 179 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Across all 523 recourse attempts, the sequential experiment performs
+$8{,}393{,}300$ conditional scenario evaluations.
+Total measured DDDAS execution time over the 180 runs is $0.387$ hours on the
+reported computational platform, corresponding to approximately $7.74$ seconds
+per complete run on average. These timings reflect the optimized sequential
+implementation used for the confirmatory experiment.
+
+The controller also frequently modifies a later part of the route rather than
+the immediately following arc. Only 19 of the 87 executed route modifications
+change the next customer visited at the decision epoch. The remaining changes
+preserve the immediate next node and modify a later portion of the residual
+suffix.
+
+These observations reinforce the operational interpretation of the OMI trigger:
+crossing the threshold initiates \emph{reconsideration} of the current route,
+not compulsory rerouting.
+\subsection{Conditional risk improvement does not imply realized-cost improvement}
+\label{subsec:results_exante_expost}
+
+The sequential logs permit direct comparison between the objective used when a
+rerouting decision is made and the subsequently realized outcome.
+
+All 87 executed route modifications satisfy
+\begin{equation}
+	G_{t_0}
+	=
+	\widehat{J}_{\CVaR}
+	(r^{\mathrm{inc}}_{t_0})
+	-
+	\widehat{J}_{\CVaR}
+	(r^{\mathrm{sel}}_{t_0})
+	>
+	0,
+\end{equation}
+so every executed change improves the local conditional CVaR objective on the
+decision-time scenario bank.
+
+This consistency does not translate into guaranteed ex-post improvement.
+Of the 65 runs with at least one route change, 18 favor DDDAS on the realized composite objective. Static execution is better in 44 runs; the other three tie within a numerical tolerance of $10^{-12}$.
+
+Therefore,
+\begin{equation}
+	G_{t_0}>0
+	\quad\not\Rightarrow\quad
+	J_{\mathrm{DDDAS,realized}}
+	<
+	J_{\mathrm{static,realized}}.
+\end{equation}
+
+This is not a contradiction between the optimization and evaluation criteria.
+The first quantity compares two residual routes over a conditional distribution
+of possible future trajectories at the decision epoch. The second compares the
+two policies after one particular future trajectory has been realized.
+A route that reduces conditional tail risk can therefore incur a distance
+premium without receiving the corresponding insurance benefit on a specific
+realization.
+
+Consistently with this interpretation, there is no stable descriptive
+relationship across the three days between the magnitude of the local
+conditional search gain and the final realized objective difference.
+The sequential results are therefore better characterized as evidence of
+\emph{selective risk-sensitive recourse} than as evidence of systematic
+realized-cost improvement.
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{Fig6_DDDAS_v3.pdf}
+\caption{\textbf{Realized effects and operational selectivity of causal DDDAS recourse.} Static-minus-DDDAS contrasts are shown for (a) realized composite objective, (b) realized tardiness and (c) realized distance; positive values favor DDDAS. Points are means over 20 realized environmental paths after averaging the three frozen route replicates; error bars are path-bootstrap 95\% confidence intervals. (d) Attempt-level and run-level outcomes are shown as proportions of their own denominators. Only 87 of 523 recourse attempts modify a route, and 115 of 180 complete runs contain no route change. Every executed route modification improves the local conditional search objective, but realized full-run cost does not improve systematically: among the 65 changed runs, 18 improve, 3 tie within $10^{-12}$, and 44 worsen relative to static execution.}
+\label{fig:dddas}
+\end{figure*}
+
+\subsection{Integrated interpretation}
+\label{subsec:results_integrated}
+
+Figure~\ref{fig:dddas} summarizes the realized DDDAS contrasts and its strong operational selectivity.
+Taken together, the experiments separate three effects that would otherwise be
+easy to conflate.
+
+First, temporal persistence has an independent operational consequence:
+even after controlling the continuous-time mean environmental travel-time
+multiplier, greater clustering substantially increases upper-tail tardiness.
+
+Second, explicitly accounting for this tail risk at the preoperational planning
+stage produces the most robust algorithmic improvement observed in the study.
+ALNS-CVaR improves both the aligned tail-risk objective and
+$\CVaR_{0.95}$ tardiness relative to ALNS-Mean on all nine operational days.
+
+Third, additional algorithmic complexity does not automatically yield further
+benefit. Learned operator selection does not robustly outperform adaptive or uniform selection under the matched evaluation protocol. Causal DDDAS recourse improves the local search objective whenever it changes a route. Yet it does not systematically reduce realized composite cost.
+
+The resulting empirical picture is therefore not one of uniform algorithmic
+dominance. Rather, the strongest evidence supports explicit
+\emph{risk-aware preoperational planning}, while recurrent learning and online
+recourse provide adaptive mechanisms whose incremental value is more
+instance- and realization-dependent.
+\section{Discussion}
+\label{sec:discussion}
+
+The results support a differentiated view of routing under persistent
+disruptions. Temporal persistence matters, but its operational consequences do
+not arise simply because average travel times become larger. Explicit
+tail-risk optimization provides the clearest and most reproducible improvement
+across operational instances, whereas learned search control and online
+recourse provide more conditional benefits. The three mechanisms serve different purposes. The disruption model characterizes the environment; CVaR shapes the initial plan; and DDDAS provides state-dependent recourse during execution.
+\subsection{Why persistence matters even when average impact is controlled}
+\label{subsec:discussion_persistence}
+
+The persistence experiments show that upper-tail service risk depends on the
+\emph{temporal organization} of disruption, not only on its average magnitude.
+When the Hawkes branching ratio increases at a fixed stationary mean event rate, disruption activity becomes more clustered. Quiet periods lengthen, but disruption episodes become more concentrated.
+
+The stricter mean-impact-matched control reinforces this interpretation.
+Even after matching the continuous-time mean environmental travel-time
+multiplier across persistence regimes, tail tardiness increases substantially
+with $\eta$. For the unchanged OR-Tools route, for example,
+$\CVaR_{0.95}$ of tardiness rises from approximately $60.7$ to $113.2$
+between $\eta=0$ and $\eta=0.70$, even though the route-sampled mean travel-time
+multiplier does not increase.
+
+This result illustrates why average delays alone can be insufficient for reliability analysis. Two disruption environments with similar
+mean impact may generate very different service outcomes if one distributes
+delay diffusely over time and the other concentrates it into bursts that arrive
+when route slack is already limited.
+
+The mechanism should not be interpreted as feedback from the route into the
+Hawkes process. The disruption process remains exogenous. What changes is the
+interaction between a temporally clustered environment and the schedule
+recursion of the route. Once an early delay changes subsequent departure times,
+later arcs may encounter the same external disruption trajectory at less
+favorable points in the schedule. Persistence and schedule propagation can
+therefore reinforce one another operationally without constituting a
+route-to-environment feedback loop.
+\subsection{Tail-risk optimization is more robust than mean optimization}
+\label{subsec:discussion_cvar}
+
+The most consistent algorithmic result is the advantage of explicitly
+optimizing the upper tail of tardiness. ALNS-CVaR improves both the aligned
+tail-risk objective and $\CVaR_{0.95}$ tardiness relative to ALNS-Mean on all
+nine operational days.
+
+The gain is not free. CVaR-oriented solutions travel somewhat farther on
+average. This is precisely the trade-off expected from risk-sensitive routing:
+additional spatial cost is accepted in exchange for routes whose schedules are
+less exposed to severe service failures under unfavorable stochastic
+realizations.
+
+The evidence does not support the stronger claim that increasing
+persistence necessarily makes CVaR optimization progressively more valuable
+relative to mean optimization. Persistence strongly increases tail risk, but
+the interaction
+\[
+G(0.70)-G(0)
+\]
+is not statistically stable across paired repetitions. The evidence supports a direct increase in tail risk with persistence. It does not establish that persistence necessarily amplifies the relative advantage of CVaR-oriented search.
+
+This distinction is relevant for practice because it suggests that
+tail-sensitive planning can be useful even before the environment reaches an
+extreme persistence regime. The value of CVaR does not depend on demonstrating
+a monotone interaction with the Hawkes branching ratio; it arises from
+protecting service performance against adverse realizations across heterogeneous
+operating days.
+\subsection{Learning does not automatically improve adaptive search}
+\label{subsec:discussion_rl}
+
+The learning experiments provide a useful counterpoint to the risk-optimization
+results. Neither the feed-forward nor recurrent policy demonstrates a robust
+incremental advantage over adaptive ALNS, and neither consistently
+outperforms a uniform operator-selection control under the matched online-search
+budget.
+
+This result matters because temporal persistence can make recurrent learning
+architectures appear conceptually attractive. In this setting, however,
+the observable state already contains stochastic tardiness summaries, capacity
+utilization, and route-dependent OMI exposure. A recurrent hidden state may
+therefore add limited information beyond these explicit state variables.
+
+The zero-shot transfer experiment further indicates that operator-selection
+patterns learned on one operational day are not automatically portable to
+other days. This does not imply that reinforcement learning is unsuitable for
+vehicle-routing search. Rather, it shows that the added complexity of learning
+requires empirical justification under controlled baselines, especially when
+offline training cost is substantial.
+
+A more sophisticated learned component is not necessarily operationally superior to an adaptive heuristic. If a trained policy
+does not provide stable gains beyond simpler controls, then the additional
+training, maintenance, and validation burden becomes part of the deployment
+decision.
+\subsection{Sequential recourse: conditional improvement versus realized outcome}
+\label{subsec:discussion_dddas}
+
+The DDDAS experiment reveals a second distinction that is central to
+risk-sensitive online decision making.
+
+Every executed route modification improves the local conditional search
+objective on the decision-time scenario bank. Nevertheless, among complete runs
+containing at least one route change, realized composite cost improves in only a
+minority of cases.
+
+This apparent tension is a natural consequence of stochastic optimization.
+At a decision time $t_0$, the controller compares residual routes over a
+conditional distribution of possible futures. The selected route has a lower estimated objective on this conditional scenario bank. Execution then reveals only one
+future trajectory. A decision that reduces conditional tail risk may therefore
+incur additional distance in a realization where the adverse future against
+which it provided protection does not occur.
+
+In this sense, online CVaR recourse resembles an insurance decision more than a
+deterministic shortest-path correction. The decision may be rational ex ante
+even when its insurance premium---typically additional distance---is not repaid
+in the subsequently realized trajectory.
+
+The Day~7 results illustrate this mechanism particularly clearly. The mean
+realized objective difference is slightly favorable to DDDAS, but the median is
+slightly unfavorable and the mean is sensitive to a rare high-consequence
+trajectory in which substantial tardiness is avoided. Such events are precisely
+the type of outcome that tail-sensitive control is designed to protect against,
+but they also imply that average realized gains can be highly variable in
+finite samples.
+
+The operational logs reinforce the selective nature of the controller.
+Only $16.6\%$ of recourse attempts result in a route modification, and
+approximately $37.1\%$ of attempts reach the bounded operator-decision limit.
+Moreover, most executed changes do not alter the immediately following
+customer. The DDDAS layer is therefore a mechanism for selective residual-plan reconsideration rather than continual reactive rerouting. Selection and evaluation use the same conditional scenario bank. A positive search gain is therefore an in-bank result, not an independent estimate of true conditional improvement.
+
+The cap audit suggests a practical alternative to repeated destroy--repair proposals. For a suffix with $k$ unserved customers, at most $k!-1$ other orderings exist before feasibility restrictions. For very short suffixes, enumerating feasible distinct orderings or using direct swaps, relocations and short segment reversals would avoid generating repeated null proposals. For longer suffixes, a null-streak stopping rule or a limit on time without incumbent improvement could complement the existing hard cap. Any such modification must preserve the causal information set and be compared on matched conditional scenario and realized-path banks. The present results identify the bottleneck. They do not establish the performance of an alternative neighborhood or stopping rule.
+\subsection{Managerial implications}
+\label{subsec:managerial}
+The results favor using tail-sensitive objectives before dispatch when severe service delays have disproportionate consequences. Operators should monitor temporal concentration as well as mean travel-time inflation. CVaR can represent a reliability--distance trade-off, although the tardiness weight should ultimately reflect actual service penalties rather than the fixed experimental value.
+
+During execution, a trigger should prompt evaluation rather than automatic rerouting. Dispatchers can be shown the predicted conditional tail-risk gain, the additional distance and the cost of communicating a route change. Advisory or confirmation-based deployment is a reasonable starting point because improvements on the search bank do not guarantee better realized outcomes. A practical architecture combines environmental-state estimation, risk-aware initial planning and selective causal recourse. Learning-assisted search should be added only where its incremental value justifies training and maintenance costs. These are design implications from controlled small-fleet experiments, not evidence of field deployment or scalability to large fleets.
+
+\subsection{Limitations and scope of inference}
+\label{subsec:limitations}
+
+The study has several limitations that delimit the interpretation of the
+results.
+
+The experiments are restricted to six vehicles and 63--84 customers per day. No dedicated scaling experiment over fleet size or customer count was conducted, and intervehicle reassignment was not tested. A fixed per-attempt decision cap does not guarantee fleet-level latency at larger scales.
+
+First, the operational instances are derived from real Athens delivery data,
+but the disruption process is experimental. The Hawkes parameters are not
+estimated from a historical database of Athens traffic incidents. The
+persistence experiments should therefore be interpreted as controlled stress
+tests rather than empirical estimates of disruption dynamics in Athens.
+
+Second, the tightened time windows and vehicle capacities are experimental
+design choices. They provide a common regime in which service reliability can
+be compared, but they are not claimed to reproduce the contractual or fleet
+configuration of the original operator.
+
+Third, the Hawkes model is univariate and spatially homogeneous at the
+environment level. Real urban disruption is likely to depend on location, road
+class, time of day, weather, incident type, and network interactions. A
+multivariate or spatially structured point process would provide a richer
+representation but would also require correspondingly richer calibration data.
+
+Fourth, the DDDAS optimizer performs local recourse on the residual suffix of
+the triggered vehicle while preserving customer assignment. It does not solve
+a full fleet-wide dynamic reassignment problem. Consequently, the online results
+quantify the value of computationally bounded local recourse rather than the
+upper bound obtainable from unrestricted dynamic reoptimization.
+
+Fifth, the deep sequential DDDAS experiment uses three prospectively selected
+representative days. The 20 realized paths per day characterize stochastic
+within-instance variability, but they do not create additional independent
+operational instances. Cross-instance conclusions therefore rely primarily on
+the nine-day preoperational analysis.
+
+Sixth, the learning results are conditional on the present state representation,
+policy architectures, and training protocol. Failure to observe a robust RL
+advantage should not be generalized to all learning-assisted vehicle-routing
+methods.
+
+The threshold analysis is descriptive and does not replace full sequential replay at nearby thresholds. Alternative neighborhoods and stopping rules likewise remain untested.
+
+Finally, the mean-impact-matched persistence control equalizes the
+continuous-time mean environmental multiplier, not the route-sampled multiplier
+for every method. Because route departure times differ, small differences in
+route-specific exposure remain possible and are part of the operational
+interaction between routing and the external disruption trajectory.
+
+Future work should calibrate spatial or multivariate disruption models using incident or probe-vehicle data. It should also examine heterogeneous fleets, service agreements and fleet-wide reassignment. Deployment studies could then assess how dispatchers respond to risk-sensitive recommendations.
+\section{Conclusions}
+\label{sec:conclusions}
+This study separates persistent disruption, tail-aware preoperational routing and causal online recourse. The Hawkes process is a controlled experimental stress model, not an empirically calibrated model of Athens traffic. Within the nine Athens-derived instances (six vehicles and 63--84 customers), disruption persistence increases upper-tail tardiness even when mean environmental travel-time impact is approximately matched.
+
+CVaR-oriented ALNS provides the most consistent algorithmic gain: it improves the aligned tail objective and tail tardiness on all nine days relative to mean-oriented ALNS under matched search budgets, with a moderate distance premium. Feed-forward and recurrent operator-selection policies show no robust incremental advantage over the adaptive and uniform controls. These results support tail-risk planning without assuming that a more complex learning architecture is necessarily beneficial.
+
+Causal online recourse is selective. Every accepted change improves the local conditional search objective on its decision-time bank, yet improvements in realized cost are less common than deteriorations among runs with changes. The archived attempts also reveal substantial null-proposal overhead in short residual routes. The prespecified OMI threshold has a clear excitation-to-baseline interpretation. Screening the observed attempts at nearby higher thresholds is informative, but cannot replace replaying alternative policies.
+
+The findings motivate a layered decision system that estimates disruption state, plans for adverse service outcomes and reconsiders residual routes only when justified. Scaling to larger or heterogeneous fleets, empirical calibration of spatial disruption models, replay-based threshold analysis and more efficient residual-route neighborhoods are priorities for future validation. The current evidence does not establish large-fleet performance or field effectiveness.
+
+\FloatBarrier
+\section*{Data and code availability}
+The frozen computational outputs, scenario metadata, publication figures and figure data, figure-generation and audit scripts, and computational provenance are archived as version 1.0.0 at \url{https://doi.org/10.5281/zenodo.22726346}. The corresponding \href{https://github.com/mauricio-herrera/risk-aware-cvrptw-persistent-disruptions}{GitHub repository} provides the release history. For the revised manuscript and its additional descriptive audit, the R3 snapshot is identified as release v1.1.0 in the same archive series (concept DOI \url{https://doi.org/10.5281/zenodo.22726345}). The additional audit uses the R5H attempt-level table from v1.0.0. The supplementary materials include the calculations and input identifiers. Version 1.0.0 preserves the earlier manuscript snapshot and the original confirmatory evidence. The Athens dataset described by \citet{Vrani2025DataInBrief} is publicly available at \url{https://doi.org/10.5281/zenodo.15310106} and is not redistributed in our archive. The R3 snapshot includes recovered optimization and training sources, protocol and seed manifests, execution inputs, and a bounded replay audit. The four original R5-H hashes and both historical freeze manifests were verified. One historical Athens case (D02-R01-P001) reproduced the archived trajectory hash, paired performance metrics, per-attempt counters, and executed-prefix invariant. The remaining historical runs were audited as frozen outputs, not rerun. The original Athens data are required for fresh executions. The experimental Hawkes scenarios are synthetic.
+
+\begin{thebibliography}{25}
+
+\bibitem[{Adamo et~al.(2024)Adamo, Gendreau, Ghiani and Guerriero}]{Adamo2024}
+Adamo, T., Gendreau, M., Ghiani, G., \& Guerriero, E. (2024). A review of recent advances in time-dependent vehicle routing. \textit{European Journal of Operational Research, 319}(1), 1--15. \url{https://doi.org/10.1016/j.ejor.2024.06.016}
+
+\bibitem[{Alaimo Di~Loro et~al.(2025)Alaimo Di~Loro, Mingione and Fantozzi}]{AlaimoDiLoroEtAl2025}
+Alaimo Di Loro, P., Mingione, M., \& Fantozzi, P. (2025). Semi-parametric spatio-temporal Hawkes process for modelling road accidents in Rome. \textit{Journal of Agricultural, Biological and Environmental Statistics, 30}, 8--38. \url{https://doi.org/10.1007/s13253-024-00615-z}
+
+\bibitem[{Bacry et~al.(2015)Bacry, Mastromatteo and Muzy}]{bacry2015hawkes}
+Bacry, E., Mastromatteo, I., \& Muzy, J.-F. (2015). Hawkes processes in finance. \textit{Market Microstructure and Liquidity, 1}(1), Article 1550005. \url{https://doi.org/10.1142/S2382626615500057}
+
+\bibitem[{Bogyrbayeva et~al.(2024)Bogyrbayeva, Meraliyev, Mustakhov and Dauletbayev}]{Bogyrbayeva2024MLVRP}
+Bogyrbayeva, A., Meraliyev, M., Mustakhov, T., \& Dauletbayev, B. (2024). Machine learning to solve vehicle routing problems: A survey. \textit{IEEE Transactions on Intelligent Transportation Systems, 25}(6), 4754--4772. \url{https://doi.org/10.1109/TITS.2023.3334976}
+
+\bibitem[{Br{\"a}ysy \& Gendreau(2005)}]{BraysyGendreau2005}
+Br{\"a}ysy, O., \& Gendreau, M. (2005). Vehicle routing problem with time windows, Part I: Route construction and local search algorithms. \textit{Transportation Science, 39}(1), 104--118. \url{https://doi.org/10.1287/trsc.1030.0056}
+
+\bibitem[{Christiaens \& Vanden~Berghe(2020)}]{Christiaens2020SurveyVRPTW}
+Christiaens, J., \& Vanden Berghe, G. (2020). Slack induction by string removals for vehicle routing problems. \textit{Transportation Science, 54}(2), 417--433. \url{https://doi.org/10.1287/trsc.2019.0914}
+
+\bibitem[{Darema(2004)}]{Darema2004DDDAS}
+Darema, F. (2004). Dynamic data driven applications systems: A new paradigm for application simulations and measurements. In \textit{Computational Science -- ICCS 2004} (Vol. 3038, pp. 662--669). Springer. \url{https://doi.org/10.1007/978-3-540-24688-6_86}
+
+\bibitem[{{Google OR-Tools Team}(n.d.)}]{ortools2023}
+Google OR-Tools Team. (n.d.). \textit{OR-Tools: Vehicle routing}. Google for Developers. Retrieved September 10, 2026, from \url{https://developers.google.com/optimization/routing}
+
+\bibitem[{Hawkes(1971)}]{hawkes1971}
+Hawkes, A. G. (1971). Spectra of some self-exciting and mutually exciting point processes. \textit{Biometrika, 58}(1), 83--90. \url{https://doi.org/10.1093/biomet/58.1.83}
+
+\bibitem[{Kool et~al.(2019)Kool, van Hoof and Welling}]{Kool2019Attention}
+Kool, W., van Hoof, H., \& Welling, M. (2019). \textit{Attention, learn to solve routing problems!} [Conference presentation]. International Conference on Learning Representations. \url{https://openreview.net/forum?id=ByxBFsRqYm}
+
+\bibitem[{Laporte(2009)}]{Laporte2009}
+Laporte, G. (2009). Fifty years of vehicle routing. \textit{Transportation Science, 43}(4), 408--416. \url{https://doi.org/10.1287/trsc.1090.0301}
+
+\bibitem[{Marde{\v{s}}i{\'c} et~al.(2024)Marde{\v{s}}i{\'c}, Erdeli{\'c}, Cari{\'c} and {\DJ}urasevi{\'c}}]{Mardesic2024}
+Marde{\v{s}}i{\'c}, N., Erdeli{\'c}, T., Cari{\'c}, T., \& {\DJ}urasevi{\'c}, M. (2024). Review of stochastic dynamic vehicle routing in the evolving urban logistics environment. \textit{Mathematics, 12}(1), Article 28. \url{https://doi.org/10.3390/math12010028}
+
+\bibitem[{Nazari et~al.(2018)Nazari, Oroojlooy, Snyder and Tak{\'a}{\v{c}}}]{Nazari2018RL}
+Nazari, M., Oroojlooy, A., Snyder, L. V., \& Tak{\'a}{\v{c}}, M. (2018). Reinforcement learning for solving the vehicle routing problem. In \textit{Advances in Neural Information Processing Systems} (Vol. 31, pp. 9861--9871). \url{https://proceedings.neurips.cc/paper/2018/hash/9fb4651c05b2ed70fba5afe0b039a550-Abstract.html}
+
+\bibitem[{Ritzinger et~al.(2016)Ritzinger, Puchinger and Hartl}]{Ritzinger2016}
+Ritzinger, U., Puchinger, J., \& Hartl, R. F. (2016). A survey on dynamic and stochastic vehicle routing problems. \textit{International Journal of Production Research, 54}(1), 215--231. \url{https://doi.org/10.1080/00207543.2015.1043403}
+
+\bibitem[{Rockafellar \& Uryasev(2000)}]{RockafellarUryasev2000}
+Rockafellar, R. T., \& Uryasev, S. (2000). Optimization of conditional value-at-risk. \textit{The Journal of Risk, 2}(3), 21--41. \url{https://doi.org/10.21314/JOR.2000.038}
+
+\bibitem[{R{\o}pke \& Pisinger(2006)}]{Ropke2006ALNS}
+R{\o}pke, S., \& Pisinger, D. (2006). An adaptive large neighborhood search heuristic for the pickup and delivery problem with time windows. \textit{Transportation Science, 40}(4), 455--472. \url{https://doi.org/10.1287/trsc.1050.0135}
+
+\bibitem[{Solomon(1987)}]{Solomon1987}
+Solomon, M. M. (1987). Algorithms for the vehicle routing and scheduling problems with time window constraints. \textit{Operations Research, 35}(2), 254--265. \url{https://doi.org/10.1287/opre.35.2.254}
+
+\bibitem[{Toth \& Vigo(2002)}]{TothVigo2002}
+Toth, P., \& Vigo, D. (Eds.). (2002). \textit{The vehicle routing problem}. SIAM. \url{https://doi.org/10.1137/1.9780898718515}
+
+\bibitem[{Voigt(2025)}]{Voigt2025ALNS}
+Voigt, S. (2025). A review and ranking of operators in adaptive large neighborhood search for vehicle routing problems. \textit{European Journal of Operational Research, 322}(2), 357--375. \url{https://doi.org/10.1016/j.ejor.2024.05.033}
+
+\bibitem[{Vrani et~al.(2025)Vrani, Apostolidis, Kapoutsis and Kosmatopoulos}]{Vrani2025DataInBrief}
+Vrani, A., Apostolidis, S. D., Kapoutsis, A. Ch., \& Kosmatopoulos, E. B. (2025). Delivering data: A real-world dataset for last-mile delivery optimization. \textit{Data in Brief, 61}, Article 111762. \url{https://doi.org/10.1016/j.dib.2025.111762}
+
+\bibitem[{Wang et~al.(2024)Wang, Sun and Huang}]{WangSunHuang2024}
+Wang, S., Sun, W., \& Huang, M. (2024). An adaptive large neighborhood search for the multi-depot dynamic vehicle routing problem with time windows. \textit{Computers \& Industrial Engineering, 191}, Article 110122. \url{https://doi.org/10.1016/j.cie.2024.110122}
+
+\bibitem[{Wang et~al.(2025)Wang, Cui, Tan, Yang, Zhou and Huang}]{WangEtAl2025RLALNS}
+Wang, Z., Cui, Q., Tan, B., Yang, X., Zhou, W., \& Huang, X. (2025). Reinforcement learning-guided adaptive large neighborhood search for vehicle routing problem with time windows. \textit{Journal of Combinatorial Optimization, 50}(4), Article 35. \url{https://doi.org/10.1007/s10878-025-01364-6}
+
+\bibitem[{Zhang et~al.(2021)Zhang, Li, Sun and Hou}]{ZhangEtAl2021DRODeadlines}
+Zhang, D., Li, D., Sun, H., \& Hou, L. (2021). A vehicle routing problem with distribution uncertainty in deadlines. \textit{European Journal of Operational Research, 292}(1), 311--326. \url{https://doi.org/10.1016/j.ejor.2020.10.026}
+
+\bibitem[{Zhang \& van~Woensel(2023)}]{ZhangVanWoensel2023}
+Zhang, J., \& van Woensel, T. (2023). Dynamic vehicle routing with random requests: A literature review. \textit{International Journal of Production Economics, 256}, Article 108751. \url{https://doi.org/10.1016/j.ijpe.2022.108751}
+
+\bibitem[{Zhou et~al.(2025)Zhou, Lischka, Kulcs{\'a}r, Wu, Haghir~Chehreghani and Laporte}]{ZhouEtAl2025LearningRouting}
+Zhou, F., Lischka, A., Kulcs{\'a}r, B., Wu, J., Chehreghani, M. H., \& Laporte, G. (2025). Learning for routing: A guided review of recent developments and future directions. \textit{Transportation Research Part E: Logistics and Transportation Review, 202}, Article 104278. \url{https://doi.org/10.1016/j.tre.2025.104278}
+
+\end{thebibliography}
+
+\end{document}

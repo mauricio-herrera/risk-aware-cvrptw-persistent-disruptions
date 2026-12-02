@@ -1,6 +1,6 @@
 {
   "title": "Risk-Aware Last-Mile Routing under Persistent Disruptions: Reproducibility Package",
-  "description": "Frozen confirmatory outputs, manuscript and supplementary sources, publication figures, figure-generation scripts, scientific audits, and computational provenance supporting the major revision of manuscript TRIP-D-26-00192.",
+  "description": "R3 manuscript and supplement snapshot, recovered execution sources and runtime inputs, original freeze manifests and seed schedules, additional descriptive audit, and unchanged frozen confirmatory evidence from v1.0.0. One historical Athens replay passed all 33 comparisons. The full experimental campaign has not been rerun. Raw third-party data are excluded. The manuscript is a revision, not an accepted version.",
   "creators": [
     {
       "name": "Herrera-Marín, Mauricio",
@@ -9,7 +9,7 @@
     }
   ],
   "upload_type": "software",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "access_right": "open",
   "license": "mit",
   "language": "eng",

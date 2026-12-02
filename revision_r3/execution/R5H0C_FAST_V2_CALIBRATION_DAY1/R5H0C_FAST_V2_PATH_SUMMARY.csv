@@ -1,0 +1,4 @@
+pilot_index,realized_seed,status,wall_seconds,peak_rss_gb,episodes,recourse_attempts,decision_cap_terminations,scenario_evaluations_total,operator_decisions_total,null_proposals_total
+1,505401,completed,24.918135749991052,0.0957489013671875,3,5,0,125500,26325,25075
+2,605001,completed,0.0008432500180788338,0.07904052734375,1,0,0,0,0,0
+3,605002,completed,22.965617374982685,0.094329833984375,3,5,4,25500,110728,110478

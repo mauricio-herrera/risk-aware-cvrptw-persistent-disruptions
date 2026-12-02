@@ -1,0 +1,3 @@
+# Recovered execution validation
+
+Author-run historical regression D02_R01_P001: PASS, 33/33 checks. General gates: 13/13. Original protocol and execution manifests: 11/11 and 16/16. All 180 original checkpoints audited, with 523 attempts, 194 decision-cap terminations and 8,393,300 scenario evaluations. The submitted validation ZIP was independently checked against all 76 entries of its manifest; the 75 execution inputs are retained here byte-for-byte. The raw Athens dataset is not redistributed. This is not a full rerun. The R5H0C calibration records and R4C smoke inputs are included only because they are dependencies/provenance of the frozen confirmatory protocol, not additional scientific evidence.

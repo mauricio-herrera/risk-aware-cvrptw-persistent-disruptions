@@ -1,0 +1,8 @@
+The source file is preserved at the immutable v1.0.0 tag:
+https://github.com/mauricio-herrera/risk-aware-cvrptw-persistent-disruptions/blob/v1.0.0/frozen_outputs/R5H_CONFIRMATORY_ANALYSIS/R5H_EXANTE_EXPOST_ATTEMPTS.csv
+Git blob SHA-1: e8b16e6d8f754d8123e4b757e335c9d7dc2ba203
+
+Download the raw CSV from the link, then run:
+python3 audit_r5h.py R5H_EXANTE_EXPOST_ATTEMPTS.csv
+
+The additional calculations are descriptive, not a sequential replay. The CSV itself is not duplicated here; the version-specific archived file is the authoritative input.

@@ -1,0 +1,7 @@
+paths_per_route_condition,route_conditions,dddas_runs,projected_hours_max_pilot,within_8p5h_budget
+20,9,180,1.2459067874995526,True
+10,9,90,0.6229533937497763,True
+5,9,45,0.31147669687488816,True
+3,9,27,0.18688601812493288,True
+2,9,18,0.12459067874995526,True
+1,9,9,0.06229533937497763,True

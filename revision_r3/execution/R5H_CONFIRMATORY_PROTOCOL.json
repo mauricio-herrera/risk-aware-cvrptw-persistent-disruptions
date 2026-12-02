@@ -1,0 +1,157 @@
+{
+  "stage": "R5-H confirmatory sequential DDDAS",
+  "protocol_status": "FROZEN_BEFORE_CONFIRMATORY_EXECUTION",
+  "confirmatory_performance_results_seen": false,
+  "representative_day_selection": {
+    "days": [
+      2,
+      5,
+      7
+    ],
+    "selection_stage": "R5-H0",
+    "selection_used_DDDAS_results": false,
+    "selection_used_R4_outcomes": false,
+    "selection_method": "pre-R5 structural-feature three-medoids selection"
+  },
+  "preoperational_route_conditions": {
+    "method": "R4-E1 ALNS-CVaR",
+    "replicates_per_day": 3,
+    "total_route_conditions": 9,
+    "routes": [
+      {
+        "day": 2,
+        "replicate": 1,
+        "route_file": "R4E1_NOMINAL_CROSSDAY_OUTPUT/day_02/replicate_01/routes/ALNS-CVaR.json",
+        "route_sha256": "1ee64a4d4e36d182b3adc8d216b6bcd8a0b587b2da5acc08bdfdf69b6e452c47"
+      },
+      {
+        "day": 2,
+        "replicate": 2,
+        "route_file": "R4E1_NOMINAL_CROSSDAY_OUTPUT/day_02/replicate_02/routes/ALNS-CVaR.json",
+        "route_sha256": "0660d7a77db4a72e3f3b9d4a90f66041d8034e6a8cb2340d063e0e502fa7ecbe"
+      },
+      {
+        "day": 2,
+        "replicate": 3,
+        "route_file": "R4E1_NOMINAL_CROSSDAY_OUTPUT/day_02/replicate_03/routes/ALNS-CVaR.json",
+        "route_sha256": "d2092ce14ba50f9deb526fbfd3d20f2a3dd85fb45ce9fd77c04e1477c6d12903"
+      },
+      {
+        "day": 5,
+        "replicate": 1,
+        "route_file": "R4E1_NOMINAL_CROSSDAY_OUTPUT/day_05/replicate_01/routes/ALNS-CVaR.json",
+        "route_sha256": "454aadb76ce0a20b625db027a1c31e2306f7055c9d2c1a745e6e6515f145518e"
+      },
+      {
+        "day": 5,
+        "replicate": 2,
+        "route_file": "R4E1_NOMINAL_CROSSDAY_OUTPUT/day_05/replicate_02/routes/ALNS-CVaR.json",
+        "route_sha256": "640cde4b31b836bc5ccf2676b191ca9faf54affbc1c7d6418ae847916386e624"
+      },
+      {
+        "day": 5,
+        "replicate": 3,
+        "route_file": "R4E1_NOMINAL_CROSSDAY_OUTPUT/day_05/replicate_03/routes/ALNS-CVaR.json",
+        "route_sha256": "a1c679c662c8605e224adeba23a51e531c1b4d546f9ccba391f510090ffc1bc7"
+      },
+      {
+        "day": 7,
+        "replicate": 1,
+        "route_file": "R4E1_NOMINAL_CROSSDAY_OUTPUT/day_07/replicate_01/routes/ALNS-CVaR.json",
+        "route_sha256": "fbf0db4f51749486ab9697cddcca5a2a29667a275ed103fed6df3eab1c014aba"
+      },
+      {
+        "day": 7,
+        "replicate": 2,
+        "route_file": "R4E1_NOMINAL_CROSSDAY_OUTPUT/day_07/replicate_02/routes/ALNS-CVaR.json",
+        "route_sha256": "3436432361d74c2f808a9a6bafc32df2de9b84830b94244e420e1430d6bf16ea"
+      },
+      {
+        "day": 7,
+        "replicate": 3,
+        "route_file": "R4E1_NOMINAL_CROSSDAY_OUTPUT/day_07/replicate_03/routes/ALNS-CVaR.json",
+        "route_sha256": "d118557a2f92b86871cf63a54bc37dade0cbc136ad3d91a995b97c4397f80e28"
+      }
+    ]
+  },
+  "realized_path_design": {
+    "paths_per_route_condition": 20,
+    "unique_realized_paths_per_day": 20,
+    "total_unique_realized_environments": 60,
+    "total_DDDAS_runs": 180,
+    "CRN_rule": "For a fixed day and path index, the identical realized exogenous Hawkes path and OD base-travel-time scenario seed is used for all three preoperational route replicates.",
+    "static_DDDAS_pairing": "Static and DDDAS begin from the same frozen route and are evaluated on the same realized environment."
+  },
+  "trigger_protocol": {
+    "decision_epoch": "immediately before starting a new arc after any waiting/service",
+    "observed_event_prefix": "Hawkes events strictly before departure",
+    "trigger": "OMI only",
+    "trigger_omi_threshold": 0.55,
+    "episode_rule": "while armed, first observed departure with OMI >= threshold opens an episode",
+    "rearm_rule": "rearm after a subsequent observed departure with OMI < threshold",
+    "cooldown": null,
+    "maximum_recourse_attempts_per_vehicle_per_episode": 1,
+    "minimum_remaining_customers": 2,
+    "assignment_fixed": true,
+    "executed_prefix_fixed": true,
+    "current_node_fixed": true,
+    "final_depot_fixed": true
+  },
+  "conditional_recourse": {
+    "scope": "triggered vehicle residual suffix",
+    "interpretation": "local triggered-vehicle conditional recourse; not exact fleet-level conditional CVaR minimization",
+    "conditional_scenarios": 100,
+    "cvar_alpha": 0.95,
+    "objective": {
+      "distance_weight": 1.0,
+      "tardiness_risk_weight": 2.0,
+      "overweight_penalty": 10.0,
+      "overvolume_penalty": 10.0
+    },
+    "search_stopping_rule": {
+      "target_nonnull_evaluated_candidates": 250,
+      "maximum_operator_decisions": 25000,
+      "termination": "first of target_nonnull_candidates or operator_decision_cap",
+      "if_decision_cap_reached": "return best suffix found up to that point",
+      "scenario_evaluations_per_attempt": "N_conditional * (1 + actually evaluated nonnull candidates)"
+    },
+    "future_information_rule": "future Hawkes events are conditionally simulated from the observed prefix; completed OD base travel times remain observed and unobserved OD base travel times are resampled"
+  },
+  "realized_evaluation": {
+    "primary_realized_metrics": [
+      "distance",
+      "tardiness",
+      "J_realized = distance + 2*tardiness"
+    ],
+    "paired_contrast": "Delta = static - DDDAS; positive values favor DDDAS",
+    "additional_operational_outputs": [
+      "episodes",
+      "recourse attempts",
+      "route changes",
+      "evaluated candidates",
+      "operator decisions",
+      "decision-cap terminations",
+      "scenario evaluations",
+      "recourse runtime"
+    ],
+    "realized_CVaR_claim_allowed": false
+  },
+  "inference": {
+    "hierarchy": "realized paths and preoperational route replicates are nested within day",
+    "cross_instance_inferential_unit": "day",
+    "number_of_deep_confirmatory_days": 3,
+    "interpretation": "R5-H is a deep sequential-recourse analysis on three prospectively selected representative days and complements, rather than replaces, the all-nine-day R4-E1 robustness analysis."
+  },
+  "runtime_calibration": {
+    "calibration_day": 1,
+    "calibration_day_excluded_from_confirmatory": true,
+    "performance_metrics_used_for_runtime_selection": false,
+    "pilot_paths": 3,
+    "maximum_observed_path_wall_seconds": 24.918135749991052,
+    "selected_paths_per_route_condition": 20,
+    "projected_hours_using_max_observed_pilot_wall": 1.2459067874995526,
+    "planning_budget_hours": 8.5,
+    "hard_total_compute_limit_hours": 10.0
+  },
+  "seed_schedule_file": "R5H_CONFIRMATORY_SEED_SCHEDULE.csv"
+}

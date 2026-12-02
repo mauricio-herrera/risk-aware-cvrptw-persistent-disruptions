@@ -1,0 +1,22 @@
+{
+  "stage": "R5-H0C FAST V2 runtime calibration",
+  "calibration_day": 1,
+  "calibration_day_excluded_from_confirmatory": true,
+  "performance_metrics_used": false,
+  "n_calibration_paths": 3,
+  "conditional_scenarios": 100,
+  "target_nonnull_candidates_per_attempt": 250,
+  "maximum_operator_decisions_per_attempt": 25000,
+  "mean_path_wall_seconds": 15.961532124997271,
+  "max_path_wall_seconds": 24.918135749991052,
+  "total_recourse_attempts": 10,
+  "decision_cap_terminations": 4,
+  "decision_cap_fraction_of_attempts": 0.4,
+  "planning_budget_hours": 8.5,
+  "hard_limit_hours": 10.0,
+  "confirmatory_route_conditions": 9,
+  "selected_paths_per_route_condition": 20,
+  "projected_confirmatory_dddas_runs": 180,
+  "projected_hours_using_max_pilot_wall": 1.2459067874995526,
+  "runtime_selection_used_performance_results": false
+}
